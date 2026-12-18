@@ -20,6 +20,14 @@ public sealed class BookingService(
         return roomBookings.Select(BookingResponse.FromEntity).ToList();
     }
 
+    public async Task<BookingResponse> GetByIdAsync(int bookingId, CancellationToken cancellationToken)
+    {
+        var booking = await bookings.GetByIdAsync(bookingId, cancellationToken)
+            ?? throw new NotFoundException($"Booking {bookingId} was not found.");
+
+        return BookingResponse.FromEntity(booking);
+    }
+
     public async Task<BookingResponse> CreateAsync(CreateBookingRequest request, CancellationToken cancellationToken)
     {
         var roomId = request.RoomId!.Value;

@@ -1,23 +1,75 @@
+using System.Diagnostics;
+using System.Reflection;
+using Microsoft.OpenApi.Models;
+using RoomBooking.Api.ErrorHandling;
+using RoomBooking.Application;
+using RoomBooking.Application.Bookings;
 using RoomBooking.Infrastructure;
+
+const string FrontendCorsPolicy = "Frontend";
 
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("RoomBooking")
     ?? throw new InvalidOperationException("Connection string 'RoomBooking' is missing.");
 
-builder.Services.AddInfrastructure(connectionString);
+builder.Services
+    .AddApplication()
+    .AddInfrastructure(connectionString);
 
-builder.Services.AddControllers();
+builder.Services
+    .AddControllers(options =>
+        // Without this, a body that fails to parse also reports "The request field is required."
+        options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true)
+    .AddJsonOptions(options =>
+        // Don't leak .NET type names and byte positions in "invalid JSON" errors.
+        options.AllowInputFormatterExceptionMessages = false);
+builder.Services.AddProblemDetails(options =>
+    // Every error carries the same traceId as the request logs, like the built-in validation errors do.
+    options.CustomizeProblemDetails = context =>
+        context.ProblemDetails.Extensions.TryAdd("traceId", Activity.Current?.Id ?? context.HttpContext.TraceIdentifier));
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+builder.Services.AddCors(options =>
+{
+    var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+    options.AddPolicy(FrontendCorsPolicy, policy => policy
+        .WithOrigins(allowedOrigins)
+        .AllowAnyHeader()
+        .AllowAnyMethod());
+});
+
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Room Booking API",
+        Version = "v1",
+        Description = "Book meeting rooms without double bookings."
+    });
+
+    // Show the /// comments from the Api and Application projects in Swagger.
+    foreach (var xmlFile in new[] { Assembly.GetExecutingAssembly(), typeof(CreateBookingRequest).Assembly }
+                 .Select(a => Path.Combine(AppContext.BaseDirectory, $"{a.GetName().Name}.xml"))
+                 .Where(File.Exists))
+    {
+        options.IncludeXmlComments(xmlFile);
+    }
+});
 
 var app = builder.Build();
 
 await app.Services.InitialiseDatabaseAsync();
 
+app.UseExceptionHandler();
+
 app.UseSwagger();
 app.UseSwaggerUI();
 
+app.UseCors(FrontendCorsPolicy);
+
 app.MapControllers();
+app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
 app.Run();

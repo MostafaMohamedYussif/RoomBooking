@@ -1,0 +1,953 @@
+{
+  "info": {
+    "name": "Room Booking API",
+    "description": "Tests every endpoint and booking rule of the Room Booking API.\n\nHow to run: start the API (http://localhost:5000), then right-click the collection > Run collection, and run all folders in order. Requests depend on each other (e.g. the conflict tests need the booking created in folder 2).\n\nEach run picks a random future day for its bookings and deletes them at the end, so the collection can be run again and again against the same database.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "testDate", "value": "" },
+    { "key": "nextDate", "value": "" },
+    { "key": "yesterday", "value": "" },
+    { "key": "bookingId", "value": "" },
+    { "key": "createdIds", "value": "[]" }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runs after every request: all errors must share the ProblemDetails shape the frontend relies on.",
+          "if (pm.response.code >= 400) {",
+          "    pm.test('Error is ProblemDetails with a message to show', function () {",
+          "        const body = pm.response.json();",
+          "        pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+          "        pm.expect(body.status).to.eql(pm.response.code);",
+          "        pm.expect(body.title).to.be.a('string');",
+          "        pm.expect(body.traceId).to.be.a('string');",
+          "        pm.expect(body.detail || body.errors).to.exist;",
+          "    });",
+          "}",
+          "",
+          "// Remember every booking this run creates, so the Cleanup folder can delete them.",
+          "if (pm.response.code === 201) {",
+          "    const ids = JSON.parse(pm.collectionVariables.get('createdIds') || '[]');",
+          "    ids.push(pm.response.json().id);",
+          "    pm.collectionVariables.set('createdIds', JSON.stringify(ids));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Rooms",
+      "item": [
+        {
+          "name": "Get all rooms",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Start of a run: pick a random future day so repeated runs never clash with each other.",
+                  "function format(date) {",
+                  "    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');",
+                  "}",
+                  "const day = new Date();",
+                  "day.setDate(day.getDate() + 1 + Math.floor(Math.random() * 1500));",
+                  "const next = new Date(day);",
+                  "next.setDate(next.getDate() + 1);",
+                  "const yesterday = new Date();",
+                  "yesterday.setDate(yesterday.getDate() - 1);",
+                  "",
+                  "pm.collectionVariables.set('testDate', format(day));",
+                  "pm.collectionVariables.set('nextDate', format(next));",
+                  "pm.collectionVariables.set('yesterday', format(yesterday));",
+                  "pm.collectionVariables.set('createdIds', '[]');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns the 5 seeded rooms', () => pm.expect(pm.response.json()).to.have.lengthOf(5));",
+                  "pm.test('Each room has id, name, capacity and floor only', () => {",
+                  "    pm.response.json().forEach(room => pm.expect(room).to.have.all.keys('id', 'name', 'capacity', 'floor'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/rooms" }
+        }
+      ]
+    },
+    {
+      "name": "2. Create booking (201)",
+      "item": [
+        {
+          "name": "Valid booking 09:00-10:00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Returns the created booking', () => {",
+                  "    pm.expect(body).to.have.all.keys('id', 'roomId', 'title', 'bookedBy', 'startTime', 'endTime', 'createdAt');",
+                  "    pm.expect(body.roomId).to.eql(1);",
+                  "    pm.expect(body.title).to.eql('Sprint planning');",
+                  "    pm.expect(body.startTime).to.eql(pm.collectionVariables.get('testDate') + 'T09:00:00');",
+                  "});",
+                  "pm.test('Location header points to the new booking', () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.include('/api/bookings/' + body.id);",
+                  "});",
+                  "pm.collectionVariables.set('bookingId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"title\": \"Sprint planning\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:00:00\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Get booking by id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns the booking just created', () => {",
+                  "    pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('bookingId')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/bookings/{{bookingId}}" }
+        },
+        {
+          "name": "Back-to-back after (10:00-11:00) is allowed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201: a booking may start when the previous one ends', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"title\": \"Retro\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T10:00:00\",\n  \"endTime\": \"{{testDate}}T11:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Back-to-back before (08:00-09:00) is allowed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201: a booking may end when the next one starts', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"title\": \"Standup\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T08:00:00\",\n  \"endTime\": \"{{testDate}}T09:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Same slot in another room is allowed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201: overlap only matters within the same room', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 2,\n  \"title\": \"Design review\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:00:00\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Exactly 4 hours ending at 20:00 is allowed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201: both limits are inclusive', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"title\": \"Workshop\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T16:00:00\",\n  \"endTime\": \"{{testDate}}T20:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Overlapping bookings (409)",
+      "description": "Room 1 already has 09:00-10:00 (\"Sprint planning\") from folder 2.",
+      "item": [
+        {
+          "name": "Starts during an existing booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Names the clashing booking', () => {",
+                  "    pm.expect(pm.response.json().detail).to.eql('The room is already booked from 09:00 to 10:00 (\"Sprint planning\").');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"title\": \"Clash\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:30:00\",\n  \"endTime\": \"{{testDate}}T10:30:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Exactly the same slot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"title\": \"Clash\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:00:00\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Fully inside an existing booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"title\": \"Clash\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:15:00\",\n  \"endTime\": \"{{testDate}}T09:45:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Fully surrounds existing bookings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"title\": \"Clash\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T08:30:00\",\n  \"endTime\": \"{{testDate}}T11:30:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Booking rules (400)",
+      "description": "Each request breaks exactly one rule. Room 3 is used so no overlap can interfere.",
+      "item": [
+        {
+          "name": "End time before start time",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql('End time must be after start time.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 3,\n  \"title\": \"Invalid\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T11:00:00\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "End time equals start time",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql('End time must be after start time.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 3,\n  \"title\": \"Invalid\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T11:00:00\",\n  \"endTime\": \"{{testDate}}T11:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Booking in the past",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql(\"A booking can't be made in the past.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 3,\n  \"title\": \"Invalid\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{yesterday}}T10:00:00\",\n  \"endTime\": \"{{yesterday}}T11:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Spans two days",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql('A booking must start and end on the same day.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 3,\n  \"title\": \"Invalid\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T19:00:00\",\n  \"endTime\": \"{{nextDate}}T09:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Starts before 08:00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql('Bookings must be within working hours (08:00 to 20:00).'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 3,\n  \"title\": \"Invalid\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T07:59:00\",\n  \"endTime\": \"{{testDate}}T09:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Ends after 20:00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql('Bookings must be within working hours (08:00 to 20:00).'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 3,\n  \"title\": \"Invalid\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T19:00:00\",\n  \"endTime\": \"{{testDate}}T20:01:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Longer than 4 hours",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql(\"A booking can't be longer than 4 hours.\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 3,\n  \"title\": \"Invalid\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:00:00\",\n  \"endTime\": \"{{testDate}}T13:01:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Input validation (400)",
+      "description": "Malformed or incomplete requests. Errors are listed per field under \"errors\".",
+      "item": [
+        {
+          "name": "Empty body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Lists every required field', () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.all.keys('RoomId', 'Title', 'BookedBy', 'StartTime', 'EndTime');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Missing title",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Reports the Title field', () => pm.expect(pm.response.json().errors).to.have.property('Title'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 3,\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:00:00\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Whitespace-only title",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Reports the Title field', () => pm.expect(pm.response.json().errors).to.have.property('Title'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 3,\n  \"title\": \"   \",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:00:00\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Title longer than 100 characters",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('longTitle', 'x'.repeat(101));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Reports the Title field', () => pm.expect(pm.response.json().errors).to.have.property('Title'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 3,\n  \"title\": \"{{longTitle}}\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:00:00\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Missing start and end time",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Reports both time fields', () => pm.expect(pm.response.json().errors).to.have.all.keys('StartTime', 'EndTime'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 3,\n  \"title\": \"No times\",\n  \"bookedBy\": \"mostafa@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Malformed date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Points at the bad field without leaking internals', () => {",
+                  "    const errors = pm.response.json().errors;",
+                  "    pm.expect(errors).to.have.property('$.startTime');",
+                  "    pm.expect(JSON.stringify(errors)).to.not.include('System.');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 3,\n  \"title\": \"Bad date\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"not-a-date\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Room id 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Reports the RoomId field', () => pm.expect(pm.response.json().errors.RoomId[0]).to.eql('RoomId must be a positive number.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 0,\n  \"title\": \"Bad room\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:00:00\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Not found (404)",
+      "item": [
+        {
+          "name": "Book a room that doesn't exist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Explains what is missing', () => pm.expect(pm.response.json().detail).to.eql('Room 999 was not found.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 999,\n  \"title\": \"Ghost room\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:00:00\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Schedule of a room that doesn't exist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/rooms/999/bookings?date={{testDate}}" }
+        },
+        {
+          "name": "Get a booking that doesn't exist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/bookings/999999" }
+        }
+      ]
+    },
+    {
+      "name": "7. Room schedule",
+      "item": [
+        {
+          "name": "Room 1 schedule for the test day",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Shows the 4 bookings ordered by start time', () => {",
+                  "    const starts = pm.response.json().map(b => b.startTime.substring(11, 16));",
+                  "    pm.expect(starts).to.eql(['08:00', '09:00', '10:00', '16:00']);",
+                  "});",
+                  "pm.test('Only includes room 1', () => {",
+                  "    pm.response.json().forEach(b => pm.expect(b.roomId).to.eql(1));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/rooms/1/bookings?date={{testDate}}" }
+        },
+        {
+          "name": "Another day is empty",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns an empty list', () => pm.expect(pm.response.json()).to.eql([]));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/rooms/1/bookings?date={{nextDate}}" }
+        },
+        {
+          "name": "Missing date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Reports the date parameter', () => pm.expect(pm.response.json().errors).to.have.property('date'));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/rooms/1/bookings" }
+        },
+        {
+          "name": "Invalid date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Reports the date parameter', () => pm.expect(pm.response.json().errors).to.have.property('date'));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/rooms/1/bookings?date=not-a-date" }
+        }
+      ]
+    },
+    {
+      "name": "8. Cancel booking",
+      "item": [
+        {
+          "name": "Cancel the 09:00 booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "DELETE", "header": [], "url": "{{baseUrl}}/api/bookings/{{bookingId}}" }
+        },
+        {
+          "name": "Cancel it again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404: it no longer exists', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "DELETE", "header": [], "url": "{{baseUrl}}/api/bookings/{{bookingId}}" }
+        },
+        {
+          "name": "The freed slot can be booked again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"title\": \"Sprint planning (moved back)\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:00:00\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Cleanup",
+      "item": [
+        {
+          "name": "Delete the bookings created by this run",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Delete every booking this run created (already-cancelled ones just return 404).",
+                  "const ids = JSON.parse(pm.collectionVariables.get('createdIds') || '[]');",
+                  "ids.forEach(id => pm.sendRequest({",
+                  "    url: pm.collectionVariables.get('baseUrl') + '/api/bookings/' + id,",
+                  "    method: 'DELETE'",
+                  "}, () => {}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Room 1 is empty again on the test day', () => pm.expect(pm.response.json()).to.eql([]));",
+                  "pm.collectionVariables.set('createdIds', '[]');"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/rooms/1/bookings?date={{testDate}}" }
+        }
+      ]
+    }
+  ]
+}

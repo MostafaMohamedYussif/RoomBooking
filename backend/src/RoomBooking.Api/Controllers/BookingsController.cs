@@ -5,7 +5,6 @@ namespace RoomBooking.Api.Controllers;
 
 [ApiController]
 [Route("api/bookings")]
-[Produces("application/json")]
 public class BookingsController(IBookingService bookingService) : ControllerBase
 {
     /// <summary>Gets a single booking.</summary>

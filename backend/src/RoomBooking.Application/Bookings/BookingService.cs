@@ -1,0 +1,95 @@
+using RoomBooking.Application.Abstractions;
+using RoomBooking.Application.Common.Exceptions;
+using RoomBooking.Domain;
+using RoomBooking.Domain.Entities;
+
+namespace RoomBooking.Application.Bookings;
+
+public sealed class BookingService(
+    IRoomRepository rooms,
+    IBookingRepository bookings,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider) : IBookingService
+{
+    public async Task<IReadOnlyList<BookingResponse>> GetForRoomOnDateAsync(
+        int roomId, DateOnly date, CancellationToken cancellationToken)
+    {
+        await EnsureRoomExistsAsync(roomId, cancellationToken);
+
+        var roomBookings = await bookings.GetForRoomOnDateAsync(roomId, date, cancellationToken);
+        return roomBookings.Select(BookingResponse.FromEntity).ToList();
+    }
+
+    public async Task<BookingResponse> CreateAsync(CreateBookingRequest request, CancellationToken cancellationToken)
+    {
+        var roomId = request.RoomId!.Value;
+        var start = ToOfficeTime(request.StartTime!.Value);
+        var end = ToOfficeTime(request.EndTime!.Value);
+        var now = timeProvider.GetLocalNow().DateTime;
+
+        // 1. Time rules (cheap, no database) -> 400
+        var violation = BookingPolicy.GetTimeRuleViolation(start, end, now);
+        if (violation is not null)
+            throw new BusinessRuleException(violation);
+
+        // 2. The room must exist -> 404
+        await EnsureRoomExistsAsync(roomId, cancellationToken);
+
+        // 3. Overlap check and insert in one transaction, so two concurrent
+        //    requests can't both pass the check and book the same slot -> 409
+        return await unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            // Bookings never span midnight, so only bookings on the same day can clash.
+            var sameDayBookings = await bookings.GetForRoomOnDateAsync(
+                roomId, DateOnly.FromDateTime(start), cancellationToken);
+
+            var clash = sameDayBookings.FirstOrDefault(b => b.OverlapsWith(start, end));
+            if (clash is not null)
+                throw new ConflictException(
+                    $"The room is already booked from {clash.StartTime:HH:mm} to {clash.EndTime:HH:mm} (\"{clash.Title}\").");
+
+            var booking = new Booking
+            {
+                RoomId = roomId,
+                Title = request.Title!.Trim(),
+                BookedBy = request.BookedBy!.Trim(),
+                StartTime = start,
+                EndTime = end,
+                CreatedAt = now
+            };
+
+            bookings.Add(booking);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return BookingResponse.FromEntity(booking);
+        }, cancellationToken);
+    }
+
+    public async Task CancelAsync(int bookingId, CancellationToken cancellationToken)
+    {
+        var booking = await bookings.GetByIdAsync(bookingId, cancellationToken)
+            ?? throw new NotFoundException($"Booking {bookingId} was not found.");
+
+        bookings.Remove(booking);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task EnsureRoomExistsAsync(int roomId, CancellationToken cancellationToken)
+    {
+        if (!await rooms.ExistsAsync(roomId, cancellationToken))
+            throw new NotFoundException($"Room {roomId} was not found.");
+    }
+
+    /// <summary>
+    /// All times are stored as office local time. Times sent without an offset are taken as-is;
+    /// times sent in UTC (ending in "Z") are converted to office time first.
+    /// </summary>
+    private DateTime ToOfficeTime(DateTime value)
+    {
+        var officeTime = value.Kind == DateTimeKind.Utc
+            ? TimeZoneInfo.ConvertTimeFromUtc(value, timeProvider.LocalTimeZone)
+            : value;
+
+        return DateTime.SpecifyKind(officeTime, DateTimeKind.Unspecified);
+    }
+}

@@ -1,0 +1,36 @@
+# Runs the whole app:  docker compose up --build
+#   App:              http://localhost:8080
+#   API + Swagger:    http://localhost:5000/swagger  (also used by the Postman collection)
+name: roombooking
+
+services:
+  api:
+    build: ./backend
+    ports:
+      - "5000:8080"
+    environment:
+      # Booking times are office local time, so the container needs the office time zone
+      # (containers run on UTC by default). Override with: TZ=Europe/London docker compose up
+      TZ: ${TZ:-Africa/Cairo}
+    volumes:
+      # The SQLite database lives on a named volume, so bookings survive container restarts.
+      - roombooking-data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  roombooking-data:

@@ -53,6 +53,9 @@ builder.Services.AddCors(options =>
         .AllowAnyMethod());
 });
 
+// GET /health: used by the Docker healthcheck so the frontend container starts once the API is up.
+builder.Services.AddHealthChecks();
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -84,6 +87,7 @@ app.UseSwaggerUI();
 app.UseCors(FrontendCorsPolicy);
 
 app.MapControllers();
+app.MapHealthChecks("/health");
 app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
 app.Run();

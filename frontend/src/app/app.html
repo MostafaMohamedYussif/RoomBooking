@@ -1,7 +1,31 @@
 <header class="app-header">
-  <a routerLink="/rooms" class="brand">Room Booking</a>
+  <div class="container header-inner">
+    <a routerLink="/rooms" class="brand" aria-label="DigitalHub Room Booking, home">
+      <img src="images/digitalhub-logo.png" alt="DigitalHub" class="brand-logo" />
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-product">Room Booking</span>
+    </a>
+
+    <nav class="nav">
+      <a routerLink="/rooms" routerLinkActive="active" class="nav-link">Rooms</a>
+    </nav>
+
+    <div class="header-clock" title="Office hours 08:00 – 20:00">
+      <span class="clock-time">{{ clock.now() | date: 'HH:mm' }}</span>
+      <span class="clock-date">{{ clock.now() | date: 'EEE, d MMM' }}</span>
+    </div>
+  </div>
 </header>
 
-<main class="container">
+<main>
   <router-outlet />
 </main>
+
+<footer class="app-footer">
+  <div class="container footer-inner">
+    <span>© {{ year }} DigitalHub · Room Booking</span>
+    <span>Office hours 08:00 – 20:00 · Bookings up to 4 hours</span>
+  </div>
+</footer>
+
+<app-toast-host />

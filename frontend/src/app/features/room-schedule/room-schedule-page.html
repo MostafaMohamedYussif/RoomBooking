@@ -1,77 +1,200 @@
-<a routerLink="/rooms" class="back-link">← All rooms</a>
-
 @if (roomLoading()) {
-  <p class="muted" role="status">Loading room…</p>
+  <div class="banner banner-loading skeleton" aria-busy="true">
+    <span class="visually-hidden" role="status">Loading room…</span>
+  </div>
 } @else if (roomNotFound()) {
-  <div class="alert alert-error" role="alert">
-    Room {{ id() }} doesn't exist. <a routerLink="/rooms">Choose a room from the list.</a>
+  <div class="container state">
+    <div class="card empty">
+      <h1>Room {{ id() }} doesn't exist</h1>
+      <p class="muted">It may have been removed, or the link is wrong.</p>
+      <a routerLink="/rooms" class="btn btn-primary">Browse all rooms</a>
+    </div>
   </div>
 } @else if (roomError(); as message) {
-  <div class="alert alert-error" role="alert">
-    {{ message }}
-    <button type="button" class="secondary" (click)="loadRoom()">Try again</button>
+  <div class="container state">
+    <div class="alert alert-error" role="alert">
+      <span>{{ message }}</span>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="loadRoom()">Try again</button>
+    </div>
   </div>
 } @else if (room(); as room) {
-  <header class="room-header">
-    <h1>{{ room.name }}</h1>
-    <p class="muted">Floor {{ room.floor }} · Up to {{ room.capacity }} people</p>
-  </header>
-
-  <section class="card schedule">
-    <div class="schedule-header">
-      <h2>Schedule</h2>
-      <div class="date-picker">
-        <label for="schedule-date">Date</label>
-        <input
-          id="schedule-date"
-          type="date"
-          [value]="date()"
-          (change)="onDateChange($any($event.target).value)"
-        />
+  <section class="banner" [style.background-image]="'url(' + details().image + ')'">
+    <div class="banner-overlay">
+      <div class="container banner-inner">
+        <a routerLink="/rooms" class="back-link">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+          All rooms
+        </a>
+        <div class="banner-title">
+          <h1>{{ room.name }}</h1>
+          @if (status(); as s) {
+            <span [class]="'status status-' + s.kind">{{ s.label }}</span>
+          }
+        </div>
+        <p class="banner-tagline">{{ details().tagline }}</p>
+        <div class="banner-facts">
+          <span class="fact">Floor {{ room.floor }}</span>
+          <span class="fact">Up to {{ room.capacity }} people</span>
+          @for (amenity of details().amenities; track amenity) {
+            <span class="fact">{{ amenity }}</span>
+          }
+        </div>
       </div>
     </div>
+  </section>
 
-    @if (notice(); as message) {
-      <div class="alert alert-success" role="status">{{ message }}</div>
-    }
-    @if (cancelError(); as message) {
-      <div class="alert alert-error" role="alert">{{ message }}</div>
-    }
-
-    @if (bookingsLoading()) {
-      <p class="muted" role="status">Loading bookings…</p>
-    } @else if (bookingsError(); as message) {
-      <div class="alert alert-error" role="alert">
-        {{ message }}
-        <button type="button" class="secondary" (click)="loadBookings()">Try again</button>
+  <div class="container layout">
+    <section class="schedule card" aria-labelledby="schedule-heading">
+      <div class="schedule-head">
+        <div>
+          <h2 id="schedule-heading">
+            {{ isToday() ? 'Today' : (date() | date: 'EEEE') }}, {{ date() | date: 'd MMMM y' }}
+          </h2>
+          <p class="muted summary">
+            @if (bookingsLoading()) {
+              Loading…
+            } @else if (isPastDay()) {
+              This day has passed.
+            } @else {
+              {{ bookings().length }} {{ bookings().length === 1 ? 'booking' : 'bookings' }} ·
+              {{ freeMinutes() ? formatDuration(freeMinutes()) + ' still free' : 'fully booked' }}
+            }
+          </p>
+        </div>
+        <div class="date-input">
+          <label for="schedule-date" class="visually-hidden">Pick a date</label>
+          <input id="schedule-date" type="date" [value]="date()" (change)="selectDate($any($event.target).value)" />
+        </div>
       </div>
-    } @else if (bookings().length === 0) {
-      <p class="muted">No bookings on this day. The room is free from 08:00 to 20:00.</p>
-    } @else {
-      <ul class="booking-list">
-        @for (booking of bookings(); track booking.id) {
-          <li class="booking">
-            <span class="booking-time">{{ timeOf(booking.startTime) }} – {{ timeOf(booking.endTime) }}</span>
-            <span class="booking-details">
-              <strong>{{ booking.title }}</strong>
-              <span class="muted">Booked by {{ booking.bookedBy }}</span>
-            </span>
-            <button
-              type="button"
-              class="danger"
-              [disabled]="cancellingId() === booking.id"
-              (click)="cancel(booking)"
-            >
-              {{ cancellingId() === booking.id ? 'Cancelling…' : 'Cancel' }}
-            </button>
-          </li>
-        }
-      </ul>
-    }
-  </section>
 
-  <section class="card">
-    <h2>Book {{ room.name }} on {{ date() }}</h2>
-    <app-booking-form [roomId]="room.id" [date]="date()" (scheduleChanged)="loadBookings()" />
-  </section>
+      <div class="day-strip" aria-label="Choose a day">
+        @for (day of days(); track day.iso; let first = $first) {
+          <button
+            type="button"
+            class="day"
+            [class.active]="day.iso === date()"
+            [attr.aria-pressed]="day.iso === date()"
+            (click)="selectDate(day.iso)"
+          >
+            <span class="day-name">{{ first ? 'Today' : (day.date | date: 'EEE') }}</span>
+            <span class="day-number">{{ day.date | date: 'd' }}</span>
+            <span class="day-month">{{ day.date | date: 'MMM' }}</span>
+          </button>
+        }
+        @if (!dateIsInStrip()) {
+          <button type="button" class="day active" aria-pressed="true">
+            <span class="day-name">{{ date() | date: 'EEE' }}</span>
+            <span class="day-number">{{ date() | date: 'd' }}</span>
+            <span class="day-month">{{ date() | date: 'MMM' }}</span>
+          </button>
+        }
+      </div>
+
+      @if (bookingsError(); as message) {
+        <div class="alert alert-error" role="alert">
+          <span>{{ message }}</span>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="loadBookings()">Try again</button>
+        </div>
+      } @else {
+        <div class="legend" aria-hidden="true">
+          <span><i class="swatch swatch-booked"></i>Booked</span>
+          <span><i class="swatch swatch-mine"></i>Your booking</span>
+          @if (!isPastDay()) {
+            <span><i class="swatch swatch-free"></i>Free · click to book</span>
+          }
+        </div>
+
+        <div class="timeline" [class.is-loading]="bookingsLoading()" [style.height.px]="timelineHeight">
+          @for (hour of hours; track hour) {
+            <div class="hour" [style.top.px]="(hour - 8) * hourHeight">
+              <span class="hour-label">{{ hour < 10 ? '0' + hour : hour }}:00</span>
+            </div>
+          }
+
+          <div class="lane">
+            @for (slot of freeSlots(); track slot.start) {
+              <button
+                type="button"
+                class="free-slot"
+                [class.compact]="slotHeight(slot) < 40"
+                [style.top.px]="slotTop(slot)"
+                [style.height.px]="slotHeight(slot)"
+                (click)="pickSlot(slot)"
+                [attr.aria-label]="'Free from ' + fromMinutes(slot.start) + ' to ' + fromMinutes(slot.end) + '. Book this slot.'"
+              >
+                <span class="free-text">
+                  <strong>Free</strong> {{ fromMinutes(slot.start) }} – {{ fromMinutes(slot.end) }}
+                </span>
+                <span class="free-cta">+ Book this slot</span>
+              </button>
+            }
+
+            @for (booking of bookings(); track booking.id) {
+              <article
+                class="booking"
+                [class.mine]="isMine(booking)"
+                [class.over]="isOver(booking)"
+                [class.compact]="height(booking) < 50"
+                [style.top.px]="top(booking.startTime)"
+                [style.height.px]="height(booking)"
+              >
+                <span class="avatar" aria-hidden="true">{{ isMine(booking) ? 'You' : initials(booking.bookedBy) }}</span>
+                <div class="booking-info">
+                  <h3>{{ booking.title }}</h3>
+                  <p>
+                    {{ timeOf(booking.startTime) }} – {{ timeOf(booking.endTime) }} ·
+                    {{ isMine(booking) ? 'Booked by you' : displayName(booking.bookedBy) }}
+                  </p>
+                </div>
+                @if (isMine(booking) && !isOver(booking)) {
+                  <button type="button" class="cancel-btn" (click)="askCancel(booking)" [attr.aria-label]="'Cancel ' + booking.title">
+                    Cancel
+                  </button>
+                }
+              </article>
+            }
+
+            @if (nowOffset(); as offset) {
+              <div class="now-line" [style.top.px]="offset"><span>Now</span></div>
+            }
+          </div>
+        </div>
+      }
+    </section>
+
+    <aside class="booking-panel card" id="booking-panel" aria-labelledby="book-heading">
+      <h2 id="book-heading">Book {{ room.name }}</h2>
+      <p class="muted panel-date">{{ date() | date: 'EEEE, d MMMM y' }}</p>
+
+      @if (isPastDay()) {
+        <div class="alert alert-info">This day has passed. Pick today or a later day to book.</div>
+      } @else {
+        <app-booking-form [roomId]="room.id" [date]="date()" (scheduleChanged)="loadBookings()" />
+      }
+
+      <ul class="rules">
+        <li>Between 08:00 and 20:00, same day</li>
+        <li>Up to 4 hours per booking</li>
+        <li>Only you can cancel your bookings</li>
+      </ul>
+    </aside>
+  </div>
 }
+
+<dialog #confirmDialog class="dialog" (close)="pendingCancel.set(null)" aria-labelledby="dialog-title">
+  @if (pendingCancel(); as booking) {
+    <div class="dialog-icon" aria-hidden="true">!</div>
+    <h2 id="dialog-title">Cancel this booking?</h2>
+    <p class="muted">
+      <strong>{{ booking.title }}</strong> · {{ timeOf(booking.startTime) }} – {{ timeOf(booking.endTime) }},
+      {{ booking.startTime.substring(0, 10) | date: 'EEE d MMM' }}.<br />
+      The slot becomes free for others. This can't be undone.
+    </p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-ghost" (click)="closeDialog()" [disabled]="cancelling()">Keep booking</button>
+      <button type="button" class="btn btn-danger" (click)="confirmCancel()" [disabled]="cancelling()">
+        {{ cancelling() ? 'Cancelling…' : 'Yes, cancel it' }}
+      </button>
+    </div>
+  }
+</dialog>

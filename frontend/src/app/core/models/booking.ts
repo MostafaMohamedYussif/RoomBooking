@@ -9,6 +9,11 @@ export interface Booking {
   createdAt: string;
 }
 
+/** Returned only when a booking is created: the token is needed to cancel it and is never sent again. */
+export interface CreatedBooking extends Booking {
+  cancelToken: string;
+}
+
 export interface CreateBookingRequest {
   roomId: number;
   title: string;

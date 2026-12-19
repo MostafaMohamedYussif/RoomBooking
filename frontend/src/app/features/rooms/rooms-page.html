@@ -1,36 +1,141 @@
-<h1>Meeting rooms</h1>
-<p class="muted">Choose a room to see its schedule and book it.</p>
+<section class="hero">
+  <div class="container hero-inner">
+    <p class="eyebrow">DigitalHub workspace</p>
+    <h1>Find the right room.<br /><span>Book it in seconds.</span></h1>
+    <p class="hero-text">See which rooms are free right now, check the day's schedule and book a slot without clashes.</p>
 
-@if (loading()) {
-  <p class="muted" role="status">Loading rooms…</p>
-} @else if (error(); as message) {
-  <div class="alert alert-error" role="alert">
-    {{ message }}
-    <button type="button" class="secondary" (click)="loadRooms()">Try again</button>
-  </div>
-} @else if (rooms().length === 0) {
-  <p class="muted">There are no rooms yet.</p>
-} @else {
-  <table class="card rooms-table">
-    <thead>
-      <tr>
-        <th>Name</th>
-        <th>Capacity</th>
-        <th>Floor</th>
-        <th><span class="visually-hidden">Actions</span></th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (room of rooms(); track room.id) {
-        <tr>
-          <td class="room-name">{{ room.name }}</td>
-          <td>{{ room.capacity }} people</td>
-          <td>Floor {{ room.floor }}</td>
-          <td class="actions">
-            <a class="button" [routerLink]="['/rooms', room.id]">View schedule</a>
-          </td>
-        </tr>
+    <div class="hero-stats">
+      <div class="stat">
+        <span class="stat-value">{{ loading() ? '–' : rooms().length }}</span>
+        <span class="stat-label">Meeting rooms</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value">{{ loading() ? '–' : totalSeats() }}</span>
+        <span class="stat-label">Seats in total</span>
+      </div>
+      @if (officeOpen()) {
+        <div class="stat">
+          <span class="stat-value">{{ loading() ? '–' : freeNowCount() }}</span>
+          <span class="stat-label"><span class="live-dot" aria-hidden="true"></span>Free right now</span>
+        </div>
+      } @else {
+        <div class="stat">
+          <span class="stat-value">Closed</span>
+          <span class="stat-label">Opens at 08:00 · book ahead</span>
+        </div>
       }
-    </tbody>
-  </table>
-}
+    </div>
+  </div>
+</section>
+
+<section class="container rooms-section">
+  <div class="toolbar card">
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <label for="room-search" class="visually-hidden">Search rooms</label>
+      <input
+        id="room-search"
+        type="search"
+        placeholder="Search rooms by name"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+
+    <div class="filter-group" role="group" aria-label="Room size">
+      @for (filter of sizeFilters; track filter.min) {
+        <button type="button" class="chip" [class.active]="minCapacity() === filter.min" (click)="minCapacity.set(filter.min)">
+          {{ filter.label }}
+        </button>
+      }
+    </div>
+
+    <div class="filter-group" role="group" aria-label="Floor">
+      <button type="button" class="chip" [class.active]="floor() === null" (click)="floor.set(null)">All floors</button>
+      @for (f of floors(); track f) {
+        <button type="button" class="chip" [class.active]="floor() === f" (click)="floor.set(f)">Floor {{ f }}</button>
+      }
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="grid" aria-busy="true">
+      @for (i of [1, 2, 3]; track i) {
+        <div class="room-card card">
+          <div class="skeleton skeleton-photo"></div>
+          <div class="room-body">
+            <div class="skeleton skeleton-line" style="width: 45%"></div>
+            <div class="skeleton skeleton-line" style="width: 80%"></div>
+            <div class="skeleton skeleton-line" style="width: 60%"></div>
+          </div>
+        </div>
+      }
+      <span class="visually-hidden" role="status">Loading rooms…</span>
+    </div>
+  } @else if (error(); as message) {
+    <div class="alert alert-error" role="alert">
+      <span>{{ message }}</span>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="loadRooms()">Try again</button>
+    </div>
+  } @else if (filteredRooms().length === 0) {
+    <div class="empty card">
+      <h2>No rooms match these filters</h2>
+      <p class="muted">Try a smaller size or another floor.</p>
+      <button type="button" class="btn btn-ghost" (click)="clearFilters()">Clear filters</button>
+    </div>
+  } @else {
+    <p class="result-count muted">
+      Showing {{ filteredRooms().length }} of {{ rooms().length }} rooms
+    </p>
+    <div class="grid">
+      @for (room of filteredRooms(); track room.id; let i = $index) {
+        <a class="room-card card fade-in" [routerLink]="['/rooms', room.id]" [style.animation-delay.ms]="i * 60">
+          <div class="photo">
+            <img [src]="details(room.id).image" [alt]="'Photo of the ' + room.name + ' room'" loading="lazy" />
+            @if (statusOf(room.id); as status) {
+              <span [class]="'status photo-status status-' + status.kind">{{ status.label }}</span>
+            }
+            <span class="floor-badge">Floor {{ room.floor }}</span>
+          </div>
+
+          <div class="room-body">
+            <div class="room-title">
+              <h2>{{ room.name }}</h2>
+              <span class="capacity" [attr.aria-label]="'Up to ' + room.capacity + ' people'">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.1.7 3.5 2.8 3.5 5.7" /></svg>
+                {{ room.capacity }}
+              </span>
+            </div>
+            <p class="tagline muted">{{ details(room.id).tagline }}</p>
+
+            <div class="amenities">
+              @for (amenity of details(room.id).amenities.slice(0, 3); track amenity) {
+                <span class="tag">{{ amenity }}</span>
+              }
+            </div>
+
+            @if (todaysBookings()[room.id]; as bookings) {
+              <div class="today">
+                <div class="today-label">
+                  <span>Today</span>
+                  <span class="muted">{{ bookings.length === 0 ? 'No bookings' : bookings.length + (bookings.length === 1 ? ' booking' : ' bookings') }}</span>
+                </div>
+                <div class="day-bar" aria-hidden="true">
+                  @for (booking of bookings; track booking.id) {
+                    <span class="day-bar-slot" [style.left.%]="barPosition(booking).left" [style.width.%]="barPosition(booking).width"></span>
+                  }
+                </div>
+                <div class="day-bar-scale" aria-hidden="true"><span>08:00</span><span>14:00</span><span>20:00</span></div>
+              </div>
+            }
+
+            <span class="card-cta">
+              View schedule & book
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </span>
+          </div>
+        </a>
+      }
+    </div>
+  }
+</section>

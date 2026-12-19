@@ -1,47 +1,43 @@
 <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-  @if (successMessage(); as message) {
-    <div class="alert alert-success" role="status">{{ message }}</div>
-  }
-  @if (serverError(); as message) {
-    <div class="alert alert-error" role="alert">{{ message }}</div>
-  }
+  <div class="field">
+    <label for="title">Meeting title</label>
+    <input
+      id="title"
+      formControlName="title"
+      placeholder="e.g. Sprint planning"
+      autocomplete="off"
+      [class.invalid]="fieldError('title')"
+      [attr.aria-invalid]="!!fieldError('title')"
+      aria-describedby="title-error"
+    />
+    @if (fieldError('title'); as message) {
+      <p id="title-error" class="field-error">{{ message }}</p>
+    }
+  </div>
 
-  <div class="grid">
-    <div class="field">
-      <label for="title">Title</label>
-      <input
-        id="title"
-        formControlName="title"
-        placeholder="Sprint planning"
-        [class.invalid]="fieldError('title')"
-        [attr.aria-invalid]="!!fieldError('title')"
-        aria-describedby="title-error"
-      />
-      @if (fieldError('title'); as message) {
-        <p id="title-error" class="field-error">{{ message }}</p>
-      }
-    </div>
+  <div class="field">
+    <label for="bookedBy">Your name</label>
+    <input
+      id="bookedBy"
+      formControlName="bookedBy"
+      placeholder="e.g. Mostafa Mohamed"
+      autocomplete="name"
+      [class.invalid]="fieldError('bookedBy')"
+      [attr.aria-invalid]="!!fieldError('bookedBy')"
+      aria-describedby="bookedBy-error"
+    />
+    @if (fieldError('bookedBy'); as message) {
+      <p id="bookedBy-error" class="field-error">{{ message }}</p>
+    }
+  </div>
 
+  <div class="times">
     <div class="field">
-      <label for="bookedBy">Booked by</label>
-      <input
-        id="bookedBy"
-        formControlName="bookedBy"
-        placeholder="Your name or email"
-        [class.invalid]="fieldError('bookedBy')"
-        [attr.aria-invalid]="!!fieldError('bookedBy')"
-        aria-describedby="bookedBy-error"
-      />
-      @if (fieldError('bookedBy'); as message) {
-        <p id="bookedBy-error" class="field-error">{{ message }}</p>
-      }
-    </div>
-
-    <div class="field">
-      <label for="startTime">Start time</label>
+      <label for="startTime">From</label>
       <input
         id="startTime"
         type="time"
+        step="900"
         formControlName="startTime"
         [min]="workdayStart"
         [max]="workdayEnd"
@@ -54,11 +50,14 @@
       }
     </div>
 
+    <span class="arrow" aria-hidden="true">→</span>
+
     <div class="field">
-      <label for="endTime">End time</label>
+      <label for="endTime">To</label>
       <input
         id="endTime"
         type="time"
+        step="900"
         formControlName="endTime"
         [min]="workdayStart"
         [max]="workdayEnd"
@@ -72,13 +71,33 @@
     </div>
   </div>
 
+  <div class="durations" role="group" aria-label="Quick duration">
+    @for (minutes of durations; track minutes) {
+      <button
+        type="button"
+        class="chip"
+        [class.active]="selectedDuration() === minutes"
+        [disabled]="!durationAvailable(minutes)"
+        (click)="setDuration(minutes)"
+      >
+        {{ minutes < 60 ? minutes + ' min' : minutes / 60 + ' h' }}
+      </button>
+    }
+  </div>
+
   @if (timesError(); as message) {
-    <p id="times-error" class="field-error times-error">{{ message }}</p>
+    <p id="times-error" class="field-error times-error" role="alert">{{ message }}</p>
   }
 
-  <p class="muted hint">Bookings are between {{ workdayStart }} and {{ workdayEnd }} and last at most 4 hours.</p>
+  @if (serverError(); as message) {
+    <div class="alert alert-error server-error" role="alert">{{ message }}</div>
+  }
 
-  <button type="submit" [disabled]="submitting()">
-    {{ submitting() ? 'Booking…' : 'Book room' }}
+  <button type="submit" class="btn btn-primary submit" [disabled]="submitting()">
+    @if (submitting()) {
+      <span class="spinner" aria-hidden="true"></span> Booking…
+    } @else {
+      Book this room
+    }
   </button>
 </form>

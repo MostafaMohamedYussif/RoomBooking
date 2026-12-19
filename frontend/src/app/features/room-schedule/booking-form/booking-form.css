@@ -1,20 +1,63 @@
-.grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+form {
+  display: flex;
+  flex-direction: column;
   gap: 1rem;
 }
 
-@media (max-width: 600px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
+.times {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: 0.6rem;
+}
+
+.arrow {
+  margin-top: 2.05rem;
+  color: var(--muted);
+}
+
+.durations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: -0.25rem;
+}
+
+.durations .chip {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.8rem;
+}
+
+.durations .chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .times-error {
-  margin-top: 0.75rem;
+  margin-top: -0.25rem;
 }
 
-.hint {
-  font-size: 0.875rem;
-  margin: 0.75rem 0 1rem;
+.server-error {
+  display: block;
+}
+
+.submit {
+  width: 100%;
+  padding-block: 0.8rem;
+  font-size: 1rem;
+}
+
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

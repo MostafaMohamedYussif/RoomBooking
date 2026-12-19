@@ -1,10 +1,12 @@
 import { Component, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiError, toApiError } from '../../../core/http/api-error';
 import { BookingService } from '../../../core/services/booking.service';
-import { combineDateAndTime } from '../../../shared/date-time';
+import { ToastService } from '../../../core/toast/toast.service';
+import { combineDateAndTime, fromMinutes, toMinutes } from '../../../shared/date-time';
 import {
+  MAX_DURATION_MINUTES,
   TEXT_MAX_LENGTH,
   WORKDAY_END,
   WORKDAY_START,
@@ -16,10 +18,12 @@ type FieldName = 'title' | 'bookedBy' | 'startTime' | 'endTime';
 
 const REQUIRED_MESSAGES: Record<FieldName, string> = {
   title: 'Enter a title, e.g. "Sprint planning".',
-  bookedBy: 'Enter your name or email address.',
+  bookedBy: 'Enter your name.',
   startTime: 'Choose a start time.',
   endTime: 'Choose an end time.',
 };
+
+const NAME_STORAGE_KEY = 'roomBooking.bookedBy';
 
 @Component({
   selector: 'app-booking-form',
@@ -30,30 +34,33 @@ const REQUIRED_MESSAGES: Record<FieldName, string> = {
 export class BookingForm {
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly bookingService = inject(BookingService);
+  private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly roomId = input.required<number>();
-  /** The day being booked, yyyy-MM-dd (the date picked on the schedule). */
+  /** The day being booked, yyyy-MM-dd (the day picked on the schedule). */
   readonly date = input.required<string>();
   /** Emitted after a booking is created, and after a conflict, so the schedule shows the latest bookings. */
   readonly scheduleChanged = output<void>();
 
   protected readonly workdayStart = WORKDAY_START;
   protected readonly workdayEnd = WORKDAY_END;
+  protected readonly durations = [30, 60, 90, 120, 180, 240];
   protected readonly submitted = signal(false);
   protected readonly submitting = signal(false);
   protected readonly serverError = signal<string | null>(null);
-  protected readonly successMessage = signal<string | null>(null);
 
   protected readonly form = this.formBuilder.group(
     {
       title: ['', [Validators.required, notBlank, Validators.maxLength(TEXT_MAX_LENGTH)]],
-      bookedBy: ['', [Validators.required, notBlank, Validators.maxLength(TEXT_MAX_LENGTH)]],
+      bookedBy: [this.rememberedName(), [Validators.required, notBlank, Validators.maxLength(TEXT_MAX_LENGTH)]],
       startTime: ['', Validators.required],
       endTime: ['', Validators.required],
     },
     { validators: bookingTimesValidator(() => this.date()) },
   );
+
+  private readonly times = toSignal(this.form.valueChanges, { initialValue: this.form.value });
 
   constructor() {
     // A different day changes what "in the past" means, so check the times again and clear old messages.
@@ -61,8 +68,41 @@ export class BookingForm {
       this.date();
       this.form.updateValueAndValidity();
       this.serverError.set(null);
-      this.successMessage.set(null);
     });
+  }
+
+  /** Fills in a slot picked on the timeline. */
+  prefill(start: string, end: string): void {
+    this.serverError.set(null);
+    this.form.patchValue({ startTime: start, endTime: end });
+    this.form.controls.startTime.markAsTouched();
+    this.form.controls.endTime.markAsTouched();
+    document.getElementById('title')?.focus({ preventScroll: true });
+  }
+
+  /** Sets the end time from the start time and a duration chip. */
+  protected setDuration(minutes: number): void {
+    const start = this.form.controls.startTime.value;
+    if (!start) {
+      this.form.controls.startTime.markAsTouched();
+      return;
+    }
+    const end = Math.min(toMinutes(start) + minutes, toMinutes(WORKDAY_END));
+    this.form.patchValue({ endTime: fromMinutes(end) });
+    this.form.controls.endTime.markAsTouched();
+  }
+
+  protected durationAvailable(minutes: number): boolean {
+    const start = this.times().startTime;
+    return !start || toMinutes(start) + minutes <= toMinutes(WORKDAY_END);
+  }
+
+  /** The chosen length in minutes, or null when the times aren't a valid range yet. */
+  protected selectedDuration(): number | null {
+    const { startTime, endTime } = this.times();
+    if (!startTime || !endTime) return null;
+    const minutes = toMinutes(endTime) - toMinutes(startTime);
+    return minutes > 0 && minutes <= MAX_DURATION_MINUTES ? minutes : null;
   }
 
   /** The message to show under a field, or null when there is nothing to show yet. */
@@ -85,7 +125,6 @@ export class BookingForm {
   protected submit(): void {
     this.submitted.set(true);
     this.serverError.set(null);
-    this.successMessage.set(null);
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -108,9 +147,10 @@ export class BookingForm {
         next: (booking) => {
           this.submitting.set(false);
           this.submitted.set(false);
-          this.successMessage.set(`"${booking.title}" is booked from ${startTime} to ${endTime}.`);
-          // Keep "booked by": the same person often books several slots in a row.
-          this.form.reset({ title: '', bookedBy, startTime: '', endTime: '' });
+          this.rememberName(booking.bookedBy);
+          this.toast.success(`Booked! "${booking.title}" from ${startTime} to ${endTime}.`);
+          // Keep the name: the same person often books several slots in a row.
+          this.form.reset({ title: '', bookedBy: booking.bookedBy, startTime: '', endTime: '' });
           this.scheduleChanged.emit();
         },
         error: (error) => {
@@ -121,7 +161,7 @@ export class BookingForm {
   }
 
   private showServerError(error: ApiError): void {
-    // Field errors (400 validation) go under their fields; anything else is shown above the form.
+    // Field errors (400 validation) go under their fields; anything else is shown above the button.
     const unmatched: string[] = [];
     for (const [field, messages] of Object.entries(error.fieldErrors)) {
       const control = this.form.get(field);
@@ -134,9 +174,25 @@ export class BookingForm {
     }
 
     const hasFieldErrors = Object.keys(error.fieldErrors).length > 0;
-    this.serverError.set(hasFieldErrors ? (unmatched.join(' ') || null) : error.message);
+    this.serverError.set(hasFieldErrors ? unmatched.join(' ') || null : error.message);
 
     // 409: the slot was just taken; refresh so the clashing booking appears in the schedule.
     if (error.status === 409) this.scheduleChanged.emit();
+  }
+
+  private rememberedName(): string {
+    try {
+      return localStorage.getItem(NAME_STORAGE_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  private rememberName(name: string): void {
+    try {
+      localStorage.setItem(NAME_STORAGE_KEY, name);
+    } catch {
+      // Not important if storage is unavailable.
+    }
   }
 }

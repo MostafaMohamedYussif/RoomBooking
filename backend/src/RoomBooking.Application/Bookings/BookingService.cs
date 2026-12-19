@@ -28,7 +28,7 @@ public sealed class BookingService(
         return BookingResponse.FromEntity(booking);
     }
 
-    public async Task<BookingResponse> CreateAsync(CreateBookingRequest request, CancellationToken cancellationToken)
+    public async Task<CreatedBookingResponse> CreateAsync(CreateBookingRequest request, CancellationToken cancellationToken)
     {
         var roomId = request.RoomId!.Value;
         var start = ToOfficeTime(request.StartTime!.Value);
@@ -57,6 +57,7 @@ public sealed class BookingService(
                     $"The room is already booked from {clash.StartTime:HH:mm} to {clash.EndTime:HH:mm} (\"{clash.Title}\"). " +
                     $"Choose a time that ends by {clash.StartTime:HH:mm} or starts at {clash.EndTime:HH:mm} or later.");
 
+            var cancelToken = CancelToken.Generate();
             var booking = new Booking
             {
                 RoomId = roomId,
@@ -64,21 +65,31 @@ public sealed class BookingService(
                 BookedBy = request.BookedBy!.Trim(),
                 StartTime = start,
                 EndTime = end,
-                CreatedAt = now
+                CreatedAt = now,
+                CancelTokenHash = CancelToken.Hash(cancelToken)
             };
 
             bookings.Add(booking);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return BookingResponse.FromEntity(booking);
+            return CreatedBookingResponse.FromEntity(booking, cancelToken);
         }, cancellationToken);
     }
 
-    public async Task CancelAsync(int bookingId, CancellationToken cancellationToken)
+    public async Task CancelAsync(int bookingId, string? cancelToken, CancellationToken cancellationToken)
     {
         var booking = await bookings.GetByIdAsync(bookingId, cancellationToken)
             ?? throw new NotFoundException(
                 $"Booking {bookingId} was not found. It may already have been cancelled; refresh the schedule.");
+
+        if (string.IsNullOrWhiteSpace(cancelToken))
+            throw new ForbiddenException(
+                "Only the person who made this booking can cancel it. " +
+                $"Send the cancelToken you received when booking in the {CancelToken.HeaderName} header.");
+
+        if (!CancelToken.Matches(cancelToken.Trim(), booking.CancelTokenHash))
+            throw new ForbiddenException(
+                "The cancel token does not match this booking. Only the person who made the booking can cancel it.");
 
         bookings.Remove(booking);
         await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -11,6 +11,9 @@ public class Booking
     public DateTime EndTime { get; set; }
     public DateTime CreatedAt { get; set; }
 
+    /// <summary>SHA-256 hash of the secret token needed to cancel this booking.</summary>
+    public string CancelTokenHash { get; set; } = string.Empty;
+
     /// <summary>
     /// Bookings are treated as half-open intervals [StartTime, EndTime),
     /// so a booking ending at 10:00 does not overlap one starting at 10:00.

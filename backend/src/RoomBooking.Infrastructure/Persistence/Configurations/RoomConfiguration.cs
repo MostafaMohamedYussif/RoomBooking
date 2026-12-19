@@ -17,10 +17,10 @@ public class RoomConfiguration : IEntityTypeConfiguration<Room>
         builder.HasIndex(r => r.Name).IsUnique();
 
         builder.HasData(
-            new Room { Id = 1, Name = "Nile", Capacity = 4, Floor = 1 },
-            new Room { Id = 2, Name = "Pyramids", Capacity = 8, Floor = 1 },
-            new Room { Id = 3, Name = "Luxor", Capacity = 12, Floor = 2 },
-            new Room { Id = 4, Name = "Aswan", Capacity = 6, Floor = 2 },
-            new Room { Id = 5, Name = "Alexandria Boardroom", Capacity = 20, Floor = 3 });
+            new Room { Id = 1, Name = "Orbit", Capacity = 4, Floor = 1 },
+            new Room { Id = 2, Name = "Nova", Capacity = 8, Floor = 1 },
+            new Room { Id = 3, Name = "Atlas", Capacity = 12, Floor = 2 },
+            new Room { Id = 4, Name = "Zenith", Capacity = 6, Floor = 2 },
+            new Room { Id = 5, Name = "Galaxy Boardroom", Capacity = 20, Floor = 3 });
     }
 }

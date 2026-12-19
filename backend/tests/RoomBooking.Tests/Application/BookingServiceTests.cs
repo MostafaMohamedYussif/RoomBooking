@@ -171,19 +171,54 @@ public class BookingServiceTests
     }
 
     [Fact]
-    public async Task CancelAsync_ExistingBooking_RemovesIt()
+    public async Task CreateAsync_ReturnsCancelToken_AndStoresOnlyItsHash()
     {
-        SeedBooking(RoomA, "09:00", "10:00");
+        var result = await _service.CreateAsync(Request(RoomA, "09:00", "10:00"), default);
 
-        await _service.CancelAsync(1, default);
+        Assert.Matches("^[0-9a-f]{32}$", result.CancelToken);
+        var stored = Assert.Single(_bookings.Bookings);
+        Assert.NotEqual(result.CancelToken, stored.CancelTokenHash);
+        Assert.Equal(CancelToken.Hash(result.CancelToken), stored.CancelTokenHash);
+    }
+
+    [Fact]
+    public async Task CancelAsync_WithTheBookingsToken_RemovesIt()
+    {
+        var created = await _service.CreateAsync(Request(RoomA, "09:00", "10:00"), default);
+
+        await _service.CancelAsync(created.Id, created.CancelToken, default);
 
         Assert.Empty(_bookings.Bookings);
-        Assert.Equal(1, _unitOfWork.SaveCount);
+        Assert.Equal(2, _unitOfWork.SaveCount); // one save to create, one to cancel
+    }
+
+    [Theory]
+    [InlineData(null, "Only the person who made this booking can cancel it.")]
+    [InlineData("   ", "Only the person who made this booking can cancel it.")]
+    [InlineData("0123456789abcdef0123456789abcdef", "The cancel token does not match this booking.")]
+    public async Task CancelAsync_WithoutTheRightToken_ThrowsForbiddenAndKeepsTheBooking(string? token, string expected)
+    {
+        var created = await _service.CreateAsync(Request(RoomA, "09:00", "10:00"), default);
+
+        var ex = await Assert.ThrowsAsync<ForbiddenException>(() => _service.CancelAsync(created.Id, token, default));
+
+        Assert.StartsWith(expected, ex.Message);
+        Assert.Single(_bookings.Bookings);
+    }
+
+    [Fact]
+    public async Task CancelAsync_AnotherBookingsToken_IsRejected()
+    {
+        var mine = await _service.CreateAsync(Request(RoomA, "09:00", "10:00"), default);
+        var theirs = await _service.CreateAsync(Request(RoomA, "10:00", "11:00"), default);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => _service.CancelAsync(theirs.Id, mine.CancelToken, default));
+        Assert.Equal(2, _bookings.Bookings.Count);
     }
 
     [Fact]
     public async Task CancelAsync_UnknownBooking_ThrowsNotFound()
     {
-        await Assert.ThrowsAsync<NotFoundException>(() => _service.CancelAsync(42, default));
+        await Assert.ThrowsAsync<NotFoundException>(() => _service.CancelAsync(42, "any-token", default));
     }
 }

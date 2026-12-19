@@ -10,7 +10,8 @@
     { "key": "nextDate", "value": "" },
     { "key": "yesterday", "value": "" },
     { "key": "bookingId", "value": "" },
-    { "key": "createdIds", "value": "[]" }
+    { "key": "cancelToken", "value": "" },
+    { "key": "createdBookings", "value": "[]" }
   ],
   "event": [
     {
@@ -30,11 +31,11 @@
           "    });",
           "}",
           "",
-          "// Remember every booking this run creates, so the Cleanup folder can delete them.",
+          "// Remember every booking this run creates (with its cancel token), so the Cleanup folder can delete them.",
           "if (pm.response.code === 201) {",
-          "    const ids = JSON.parse(pm.collectionVariables.get('createdIds') || '[]');",
-          "    ids.push(pm.response.json().id);",
-          "    pm.collectionVariables.set('createdIds', JSON.stringify(ids));",
+          "    const created = JSON.parse(pm.collectionVariables.get('createdBookings') || '[]');",
+          "    created.push({ id: pm.response.json().id, token: pm.response.json().cancelToken });",
+          "    pm.collectionVariables.set('createdBookings', JSON.stringify(created));",
           "}"
         ]
       }
@@ -66,7 +67,7 @@
                   "pm.collectionVariables.set('testDate', format(day));",
                   "pm.collectionVariables.set('nextDate', format(next));",
                   "pm.collectionVariables.set('yesterday', format(yesterday));",
-                  "pm.collectionVariables.set('createdIds', '[]');"
+                  "pm.collectionVariables.set('createdBookings', '[]');"
                 ]
               }
             },
@@ -102,15 +103,17 @@
                   "pm.test('Status is 201', () => pm.response.to.have.status(201));",
                   "const body = pm.response.json();",
                   "pm.test('Returns the created booking', () => {",
-                  "    pm.expect(body).to.have.all.keys('id', 'roomId', 'title', 'bookedBy', 'startTime', 'endTime', 'createdAt');",
+                  "    pm.expect(body).to.have.all.keys('id', 'roomId', 'title', 'bookedBy', 'startTime', 'endTime', 'createdAt', 'cancelToken');",
                   "    pm.expect(body.roomId).to.eql(1);",
                   "    pm.expect(body.title).to.eql('Sprint planning');",
                   "    pm.expect(body.startTime).to.eql(pm.collectionVariables.get('testDate') + 'T09:00:00');",
                   "});",
+                  "pm.test('Returns a cancel token (32 hex characters)', () => pm.expect(body.cancelToken).to.match(/^[0-9a-f]{32}$/));",
                   "pm.test('Location header points to the new booking', () => {",
                   "    pm.expect(pm.response.headers.get('Location')).to.include('/api/bookings/' + body.id);",
                   "});",
-                  "pm.collectionVariables.set('bookingId', body.id);"
+                  "pm.collectionVariables.set('bookingId', body.id);",
+                  "pm.collectionVariables.set('cancelToken', body.cancelToken);"
                 ]
               }
             }
@@ -137,6 +140,7 @@
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('Returns the booking just created', () => {",
                   "    pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('bookingId')));",
+                  "    pm.expect(pm.response.json()).to.not.have.property('cancelToken');",
                   "});"
                 ]
               }
@@ -940,7 +944,48 @@
       "name": "8. Cancel booking",
       "item": [
         {
-          "name": "Cancel the 09:00 booking",
+          "name": "Cancel without a cancel token is forbidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Explains that only the booker can cancel', () => {",
+                  "    pm.expect(pm.response.json().detail).to.include('Only the person who made this booking can cancel it');",
+                  "    pm.expect(pm.response.json().detail).to.include('X-Cancel-Token');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "DELETE", "header": [], "url": "{{baseUrl}}/api/bookings/{{bookingId}}" }
+        },
+        {
+          "name": "Cancel with someone else's token is forbidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Says the token does not match', () => {",
+                  "    pm.expect(pm.response.json().detail).to.include('does not match this booking');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "X-Cancel-Token", "value": "0123456789abcdef0123456789abcdef" }],
+            "url": "{{baseUrl}}/api/bookings/{{bookingId}}"
+          }
+        },
+        {
+          "name": "Cancel the 09:00 booking with its token",
           "event": [
             {
               "listen": "test",
@@ -952,7 +997,11 @@
               }
             }
           ],
-          "request": { "method": "DELETE", "header": [], "url": "{{baseUrl}}/api/bookings/{{bookingId}}" }
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "X-Cancel-Token", "value": "{{cancelToken}}" }],
+            "url": "{{baseUrl}}/api/bookings/{{bookingId}}"
+          }
         },
         {
           "name": "Cancel it again",
@@ -967,7 +1016,11 @@
               }
             }
           ],
-          "request": { "method": "DELETE", "header": [], "url": "{{baseUrl}}/api/bookings/{{bookingId}}" }
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "X-Cancel-Token", "value": "{{cancelToken}}" }],
+            "url": "{{baseUrl}}/api/bookings/{{bookingId}}"
+          }
         },
         {
           "name": "The freed slot can be booked again",
@@ -1007,10 +1060,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "// Delete every booking this run created (already-cancelled ones just return 404).",
-                  "const ids = JSON.parse(pm.collectionVariables.get('createdIds') || '[]');",
-                  "ids.forEach(id => pm.sendRequest({",
-                  "    url: pm.collectionVariables.get('baseUrl') + '/api/bookings/' + id,",
-                  "    method: 'DELETE'",
+                  "const created = JSON.parse(pm.collectionVariables.get('createdBookings') || '[]');",
+                  "created.forEach(booking => pm.sendRequest({",
+                  "    url: pm.collectionVariables.get('baseUrl') + '/api/bookings/' + booking.id,",
+                  "    method: 'DELETE',",
+                  "    header: { 'X-Cancel-Token': booking.token }",
                   "}, () => {}));"
                 ]
               }
@@ -1021,7 +1075,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Room 1 is empty again on the test day', () => pm.expect(pm.response.json()).to.eql([]));",
-                  "pm.collectionVariables.set('createdIds', '[]');"
+                  "pm.collectionVariables.set('createdBookings', '[]');"
                 ]
               }
             }

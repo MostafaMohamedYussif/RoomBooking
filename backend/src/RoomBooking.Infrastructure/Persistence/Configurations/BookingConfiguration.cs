@@ -19,6 +19,10 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
             .IsRequired()
             .HasMaxLength(BookingPolicy.BookedByMaxLength);
 
+        builder.Property(b => b.CancelTokenHash)
+            .IsRequired()
+            .HasMaxLength(64);
+
         builder.HasOne(b => b.Room)
             .WithMany(r => r.Bookings)
             .HasForeignKey(b => b.RoomId)

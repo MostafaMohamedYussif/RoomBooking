@@ -6,7 +6,7 @@ public interface IBookingService
 
     Task<BookingResponse> GetByIdAsync(int bookingId, CancellationToken cancellationToken);
 
-    Task<BookingResponse> CreateAsync(CreateBookingRequest request, CancellationToken cancellationToken);
+    Task<CreatedBookingResponse> CreateAsync(CreateBookingRequest request, CancellationToken cancellationToken);
 
-    Task CancelAsync(int bookingId, CancellationToken cancellationToken);
+    Task CancelAsync(int bookingId, string? cancelToken, CancellationToken cancellationToken);
 }

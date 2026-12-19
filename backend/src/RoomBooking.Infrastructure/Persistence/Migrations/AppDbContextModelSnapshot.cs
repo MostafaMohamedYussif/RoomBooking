@@ -28,6 +28,11 @@ namespace RoomBooking.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("CancelTokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -82,35 +87,35 @@ namespace RoomBooking.Infrastructure.Persistence.Migrations
                             Id = 1,
                             Capacity = 4,
                             Floor = 1,
-                            Name = "Nile"
+                            Name = "Orbit"
                         },
                         new
                         {
                             Id = 2,
                             Capacity = 8,
                             Floor = 1,
-                            Name = "Pyramids"
+                            Name = "Nova"
                         },
                         new
                         {
                             Id = 3,
                             Capacity = 12,
                             Floor = 2,
-                            Name = "Luxor"
+                            Name = "Atlas"
                         },
                         new
                         {
                             Id = 4,
                             Capacity = 6,
                             Floor = 2,
-                            Name = "Aswan"
+                            Name = "Zenith"
                         },
                         new
                         {
                             Id = 5,
                             Capacity = 20,
                             Floor = 3,
-                            Name = "Alexandria Boardroom"
+                            Name = "Galaxy Boardroom"
                         });
                 });
 

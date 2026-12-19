@@ -18,6 +18,7 @@ public sealed class GlobalExceptionHandler(
         var (status, title, detail) = exception switch
         {
             BusinessRuleException => (StatusCodes.Status400BadRequest, "Invalid booking", exception.Message),
+            ForbiddenException => (StatusCodes.Status403Forbidden, "Not allowed", exception.Message),
             NotFoundException => (StatusCodes.Status404NotFound, "Not found", exception.Message),
             ConflictException => (StatusCodes.Status409Conflict, "Booking conflict", exception.Message),
             _ => (StatusCodes.Status500InternalServerError, "Server error", "An unexpected error occurred.")

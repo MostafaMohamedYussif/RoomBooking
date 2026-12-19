@@ -1,0 +1,11 @@
+.app-header {
+  background: var(--color-primary);
+  padding: 0.9rem 1.5rem;
+}
+
+.brand {
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 600;
+  text-decoration: none;
+}

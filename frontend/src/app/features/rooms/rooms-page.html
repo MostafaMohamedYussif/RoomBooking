@@ -16,10 +16,11 @@
     <p class="hero-text">See which rooms are free right now, check the day's schedule and book a slot in seconds, with no clashes.</p>
 
     <div class="hero-actions">
-      <a href="#rooms" class="btn btn-light">
+      <!-- A button, not href="#rooms": with <base href="/"> that link would go to "/#rooms" and reload the route. -->
+      <button type="button" class="btn btn-light" (click)="scrollToRooms(roomsSection)">
         Browse rooms
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
-      </a>
+      </button>
     </div>
 
     <div class="hero-stats">
@@ -56,7 +57,7 @@
   </svg>
 </section>
 
-<section class="container rooms-section" id="rooms">
+<section class="container rooms-section" #roomsSection>
   <div class="toolbar card">
     <div class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>

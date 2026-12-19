@@ -78,6 +78,11 @@ export class RoomsPage implements OnInit {
     { title: "You're booked", text: 'Your meeting appears on the timeline straight away. Plans changed? Cancel it in one click.' },
   ];
 
+  protected scrollToRooms(section: HTMLElement): void {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    section.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+
   ngOnInit(): void {
     this.loadRooms();
     const timer = setInterval(() => this.wordIndex.update((i) => (i + 1) % HEADLINE_WORDS.length), 2600);

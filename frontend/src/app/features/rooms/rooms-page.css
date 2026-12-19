@@ -208,6 +208,8 @@
   position: relative;
   z-index: 2;
   margin-top: -3rem;
+  /* Stop below the sticky header when scrolled into view. */
+  scroll-margin-top: 90px;
 }
 
 .toolbar {

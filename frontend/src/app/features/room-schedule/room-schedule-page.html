@@ -69,4 +69,9 @@
       </ul>
     }
   </section>
+
+  <section class="card">
+    <h2>Book {{ room.name }} on {{ date() }}</h2>
+    <app-booking-form [roomId]="room.id" [date]="date()" (scheduleChanged)="loadBookings()" />
+  </section>
 }

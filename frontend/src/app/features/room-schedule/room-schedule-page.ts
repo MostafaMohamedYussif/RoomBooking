@@ -8,10 +8,11 @@ import { Room } from '../../core/models/room';
 import { BookingService } from '../../core/services/booking.service';
 import { RoomService } from '../../core/services/room.service';
 import { timeOf, todayIso } from '../../shared/date-time';
+import { BookingForm } from './booking-form/booking-form';
 
 @Component({
   selector: 'app-room-schedule-page',
-  imports: [RouterLink],
+  imports: [RouterLink, BookingForm],
   templateUrl: './room-schedule-page.html',
   styleUrl: './room-schedule-page.css',
 })

@@ -15,6 +15,10 @@
   --red-soft: #fdeceb;
   --amber: #c98a06;
   --amber-soft: #fdf4e1;
+  --cyan: #19b3d6;
+  --accent: #f5a524;
+  --gradient: linear-gradient(135deg, #0e71a1 0%, #1592c4 55%, #19b3d6 100%);
+  --gradient-warm: linear-gradient(90deg, #7dd3fc 0%, #a5f3fc 40%, #fde68a 100%);
   --radius: 14px;
   --radius-sm: 9px;
   --shadow: 0 1px 2px rgba(15, 28, 46, 0.06), 0 4px 16px rgba(15, 28, 46, 0.06);
@@ -33,9 +37,17 @@ body {
   margin: 0;
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--ink);
-  background: var(--bg);
+  background:
+    radial-gradient(900px 500px at 100% 0%, rgba(25, 179, 214, 0.08), transparent 60%),
+    radial-gradient(700px 500px at 0% 40%, rgba(14, 113, 161, 0.06), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(25, 179, 214, 0.25);
 }
 
 h1,
@@ -97,13 +109,30 @@ a {
 }
 
 .btn-primary {
-  background: var(--brand);
+  position: relative;
+  overflow: hidden;
+  background: var(--gradient);
   color: #fff;
-  box-shadow: 0 4px 14px var(--brand-glow);
+  box-shadow: 0 6px 18px var(--brand-glow);
+}
+
+/* A light sweep across the button on hover. */
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.6s ease;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--brand-dark);
+  box-shadow: 0 10px 26px rgba(14, 113, 161, 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-primary:hover:not(:disabled)::after {
+  transform: translateX(120%);
 }
 
 .btn-ghost {
@@ -156,9 +185,10 @@ a {
 }
 
 .chip.active {
-  background: var(--brand);
-  border-color: var(--brand);
+  background: var(--gradient);
+  border-color: transparent;
   color: #fff;
+  box-shadow: 0 4px 12px var(--brand-glow);
 }
 
 .tag {
@@ -301,6 +331,50 @@ input.invalid:focus {
   animation: fade-in 0.35s ease-out both;
 }
 
+/* Scroll reveal (see Reveal directive) */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.reveal.revealed {
+  opacity: 1;
+  transform: none;
+}
+
+/* Page change animation (router withViewTransitions) */
+::view-transition-old(root) {
+  animation: page-out 0.18s ease-in both;
+}
+
+::view-transition-new(root) {
+  animation: page-in 0.32s ease-out both;
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.gradient-text {
+  background: var(--gradient-warm);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -319,8 +393,14 @@ input.invalid:focus {
 
 @media (prefers-reduced-motion: reduce) {
   *,
-  *::before {
+  *::before,
+  *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
   }
 }

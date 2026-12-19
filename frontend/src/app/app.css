@@ -15,6 +15,20 @@ main {
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
+  transition: box-shadow 0.25s ease;
+}
+
+.app-header.scrolled {
+  box-shadow: 0 6px 24px rgba(15, 28, 46, 0.08);
+}
+
+/* A thin brand-gradient line along the top of the page. */
+.app-header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--gradient);
 }
 
 .header-inner {
@@ -67,6 +81,18 @@ main {
 .nav-link.active {
   color: var(--brand);
   background: var(--brand-soft);
+}
+
+.clock-time::after {
+  content: '';
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-left: 0.4rem;
+  border-radius: 50%;
+  background: var(--green);
+  vertical-align: middle;
+  animation: pulse 1.8s infinite;
 }
 
 .header-clock {

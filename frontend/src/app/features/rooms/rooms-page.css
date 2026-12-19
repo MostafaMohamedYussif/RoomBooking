@@ -3,37 +3,129 @@
   position: relative;
   color: #fff;
   background:
-    linear-gradient(110deg, rgba(9, 41, 66, 0.94) 0%, rgba(14, 113, 161, 0.82) 55%, rgba(14, 113, 161, 0.35) 100%),
+    linear-gradient(115deg, rgba(6, 27, 48, 0.96) 0%, rgba(14, 113, 161, 0.86) 52%, rgba(25, 179, 214, 0.5) 100%),
     url('/images/hero.jpg') center / cover no-repeat;
   overflow: hidden;
 }
 
-.hero::after {
-  content: '';
+/* Soft glowing shapes drifting behind the hero text */
+.blob {
   position: absolute;
-  right: -120px;
-  bottom: -160px;
-  width: 420px;
-  height: 420px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.18), transparent 70%);
-  animation: float 9s ease-in-out infinite;
+  filter: blur(60px);
+  opacity: 0.55;
+  pointer-events: none;
 }
 
-@keyframes float {
-  50% {
-    transform: translate(-30px, -25px);
+.blob-1 {
+  width: 420px;
+  height: 420px;
+  right: -80px;
+  top: -120px;
+  background: #19b3d6;
+  animation: drift 14s ease-in-out infinite;
+}
+
+.blob-2 {
+  width: 320px;
+  height: 320px;
+  right: 22%;
+  bottom: -140px;
+  background: #f5a524;
+  opacity: 0.32;
+  animation: drift 18s ease-in-out infinite reverse;
+}
+
+.blob-3 {
+  width: 260px;
+  height: 260px;
+  left: -90px;
+  top: 30%;
+  background: #4f8cff;
+  opacity: 0.35;
+  animation: drift 16s ease-in-out infinite;
+}
+
+@keyframes drift {
+  33% {
+    transform: translate(-40px, 30px) scale(1.08);
+  }
+  66% {
+    transform: translate(30px, -20px) scale(0.95);
   }
 }
 
 .hero-inner {
   position: relative;
   z-index: 1;
-  padding-block: 4rem 6.5rem;
+  padding-block: 4.5rem 7.5rem;
+}
+
+.hero-wave {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  width: 100%;
+  height: 70px;
+  fill: var(--bg);
+}
+
+.rotator {
+  display: inline-grid;
+  min-width: 7ch;
+}
+
+.rotating-word {
+  grid-area: 1 / 1;
+  display: inline-block;
+  animation: word-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes word-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em) rotateX(-40deg);
+    filter: blur(4px);
+  }
+}
+
+.hero-actions {
+  margin: -0.5rem 0 2rem;
+}
+
+.btn-light {
+  background: #fff;
+  color: var(--brand-dark);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.btn-light:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+
+.btn-light svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: nudge 1.6s ease-in-out infinite;
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateY(3px);
+  }
 }
 
 .eyebrow {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0 0 1rem;
   padding: 0.3rem 0.8rem;
   border-radius: 999px;
@@ -46,13 +138,10 @@
 }
 
 .hero h1 {
-  font-size: clamp(2rem, 4.5vw, 3.2rem);
+  font-size: clamp(2.1rem, 4.8vw, 3.5rem);
   font-weight: 800;
-  max-width: 16ch;
-}
-
-.hero h1 span {
-  color: #9fd8f5;
+  max-width: 15ch;
+  perspective: 600px;
 }
 
 .hero-text {
@@ -77,6 +166,19 @@
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.2);
   backdrop-filter: blur(6px);
+  transition:
+    transform 0.25s ease,
+    background 0.25s ease;
+}
+
+.stat:hover {
+  transform: translateY(-3px);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.stat-accent {
+  border-color: rgba(253, 230, 138, 0.55);
+  background: linear-gradient(135deg, rgba(245, 165, 36, 0.22), rgba(255, 255, 255, 0.1));
 }
 
 .stat-value {
@@ -158,19 +260,47 @@
 }
 
 .room-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   color: inherit;
   text-decoration: none;
+}
+
+/* .reveal sets its own transition; keep the hover lift smooth after it has played. */
+a.room-card.revealed {
   transition:
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
+    opacity 0.7s ease,
+    transform 0.3s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
 }
 
 a.room-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-lg);
+  transform: translateY(-6px);
+  border-color: rgba(25, 179, 214, 0.55);
+  box-shadow:
+    0 18px 40px rgba(14, 113, 161, 0.18),
+    0 0 0 1px rgba(25, 179, 214, 0.25);
+}
+
+/* Gradient bar that grows along the bottom of the card on hover. */
+a.room-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--gradient);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s ease;
+}
+
+a.room-card:hover::after {
+  transform: scaleX(1);
 }
 
 .photo {
@@ -290,8 +420,16 @@ a.room-card:hover .photo img {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: var(--brand);
+  background: var(--gradient);
   border-radius: 999px;
+  transform-origin: left;
+  animation: bar-grow 0.8s 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 .day-bar-scale {
@@ -343,4 +481,72 @@ a.room-card:hover .card-cta svg {
 
 .empty .btn {
   margin-top: 0.75rem;
+}
+
+/* How it works */
+.how {
+  margin-top: 4.5rem;
+}
+
+.how-head {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.section-eyebrow {
+  margin: 0 0 0.4rem;
+  color: var(--cyan);
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.how-head h2 {
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  font-weight: 800;
+}
+
+.how-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+}
+
+.how-step {
+  padding: 1.5rem;
+}
+
+.how-step.revealed {
+  transition:
+    opacity 0.7s ease,
+    transform 0.3s ease;
+}
+
+.how-step:hover {
+  transform: translateY(-4px);
+}
+
+.how-number {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  margin-bottom: 1rem;
+  border-radius: 12px;
+  background: var(--gradient);
+  color: #fff;
+  font-weight: 800;
+  font-size: 1.1rem;
+  box-shadow: 0 8px 18px var(--brand-glow);
+}
+
+.how-step h3 {
+  font-size: 1.1rem;
+  margin-bottom: 0.4rem;
+}
+
+.how-step p {
+  margin: 0;
+  font-size: 0.92rem;
 }

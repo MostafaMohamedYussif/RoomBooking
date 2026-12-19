@@ -1,34 +1,62 @@
 <section class="hero">
+  <div class="blob blob-1" aria-hidden="true"></div>
+  <div class="blob blob-2" aria-hidden="true"></div>
+  <div class="blob blob-3" aria-hidden="true"></div>
+
   <div class="container hero-inner">
-    <p class="eyebrow">DigitalHub workspace</p>
-    <h1>Find the right room.<br /><span>Book it in seconds.</span></h1>
-    <p class="hero-text">See which rooms are free right now, check the day's schedule and book a slot without clashes.</p>
+    <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>DigitalHub workspace</p>
+    <h1>
+      The right room for your
+      <span class="rotator" aria-live="polite">
+        @for (word of [headlineWord()]; track word) {
+          <span class="rotating-word gradient-text">{{ word }}</span>
+        }
+      </span>
+    </h1>
+    <p class="hero-text">See which rooms are free right now, check the day's schedule and book a slot in seconds, with no clashes.</p>
+
+    <div class="hero-actions">
+      <a href="#rooms" class="btn btn-light">
+        Browse rooms
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+      </a>
+    </div>
 
     <div class="hero-stats">
       <div class="stat">
-        <span class="stat-value">{{ loading() ? '–' : rooms().length }}</span>
+        <span class="stat-value">
+          @if (loading()) { – } @else { <span [appCountUp]="rooms().length"></span> }
+        </span>
         <span class="stat-label">Meeting rooms</span>
       </div>
       <div class="stat">
-        <span class="stat-value">{{ loading() ? '–' : totalSeats() }}</span>
+        <span class="stat-value">
+          @if (loading()) { – } @else { <span [appCountUp]="totalSeats()"></span> }
+        </span>
         <span class="stat-label">Seats in total</span>
       </div>
       @if (officeOpen()) {
-        <div class="stat">
-          <span class="stat-value">{{ loading() ? '–' : freeNowCount() }}</span>
+        <div class="stat stat-accent">
+          <span class="stat-value">
+            @if (loading()) { – } @else { <span [appCountUp]="freeNowCount()"></span> }
+          </span>
           <span class="stat-label"><span class="live-dot" aria-hidden="true"></span>Free right now</span>
         </div>
       } @else {
-        <div class="stat">
+        <div class="stat stat-accent">
           <span class="stat-value">Closed</span>
           <span class="stat-label">Opens at 08:00 · book ahead</span>
         </div>
       }
     </div>
   </div>
+
+  <svg class="hero-wave" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 48 C 240 88, 480 8, 720 40 S 1200 80, 1440 32 V 80 H 0 Z" />
+  </svg>
 </section>
 
-<section class="container rooms-section">
+<section class="container rooms-section" id="rooms">
   <div class="toolbar card">
     <div class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -89,7 +117,7 @@
     </p>
     <div class="grid">
       @for (room of filteredRooms(); track room.id; let i = $index) {
-        <a class="room-card card fade-in" [routerLink]="['/rooms', room.id]" [style.animation-delay.ms]="i * 60">
+        <a class="room-card card" [routerLink]="['/rooms', room.id]" [appReveal]="(i % 3) * 110">
           <div class="photo">
             <img [src]="details(room.id).image" [alt]="'Photo of the ' + room.name + ' room'" loading="lazy" />
             @if (statusOf(room.id); as status) {
@@ -138,4 +166,20 @@
       }
     </div>
   }
+</section>
+
+<section class="container how" aria-labelledby="how-heading">
+  <div class="how-head" appReveal>
+    <p class="section-eyebrow">How it works</p>
+    <h2 id="how-heading">Booked in three steps</h2>
+  </div>
+  <div class="how-grid">
+    @for (step of steps; track step.title; let i = $index) {
+      <div class="how-step card" [appReveal]="i * 120">
+        <span class="how-number">{{ i + 1 }}</span>
+        <h3>{{ step.title }}</h3>
+        <p class="muted">{{ step.text }}</p>
+      </div>
+    }
+  </div>
 </section>

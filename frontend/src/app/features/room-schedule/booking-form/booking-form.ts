@@ -24,6 +24,15 @@ const REQUIRED_MESSAGES: Record<FieldName, string> = {
 };
 
 const NAME_STORAGE_KEY = 'roomBooking.bookedBy';
+const CONFETTI_COLOURS = ['#0e71a1', '#19b3d6', '#f5a524', '#12a150', '#7dd3fc', '#fde68a'];
+
+interface ConfettiPiece {
+  x: number;
+  y: number;
+  rotate: number;
+  delay: number;
+  colour: string;
+}
 
 @Component({
   selector: 'app-booking-form',
@@ -49,6 +58,8 @@ export class BookingForm {
   protected readonly submitted = signal(false);
   protected readonly submitting = signal(false);
   protected readonly serverError = signal<string | null>(null);
+  /** A short confetti burst over the button after a successful booking. */
+  protected readonly confetti = signal<ConfettiPiece[]>([]);
 
   protected readonly form = this.formBuilder.group(
     {
@@ -149,6 +160,7 @@ export class BookingForm {
           this.submitted.set(false);
           this.rememberName(booking.bookedBy);
           this.toast.success(`Booked! "${booking.title}" from ${startTime} to ${endTime}.`);
+          this.celebrate();
           // Keep the name: the same person often books several slots in a row.
           this.form.reset({ title: '', bookedBy: booking.bookedBy, startTime: '', endTime: '' });
           this.scheduleChanged.emit();
@@ -178,6 +190,18 @@ export class BookingForm {
 
     // 409: the slot was just taken; refresh so the clashing booking appears in the schedule.
     if (error.status === 409) this.scheduleChanged.emit();
+  }
+
+  private celebrate(): void {
+    const pieces = Array.from({ length: 28 }, (_, i) => ({
+      x: Math.round((Math.random() - 0.5) * 320),
+      y: Math.round(-80 - Math.random() * 160),
+      rotate: Math.round(Math.random() * 720 - 360),
+      delay: Math.round(Math.random() * 120),
+      colour: CONFETTI_COLOURS[i % CONFETTI_COLOURS.length],
+    }));
+    this.confetti.set(pieces);
+    setTimeout(() => this.confetti.set([]), 1600);
   }
 
   private rememberedName(): string {

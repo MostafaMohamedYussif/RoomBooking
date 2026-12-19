@@ -18,7 +18,8 @@
     </div>
   </div>
 } @else if (room(); as room) {
-  <section class="banner" [style.background-image]="'url(' + details().image + ')'">
+  <section class="banner">
+    <img class="banner-photo" [src]="details().image" alt="" aria-hidden="true" />
     <div class="banner-overlay">
       <div class="container banner-inner">
         <a routerLink="/rooms" class="back-link">
@@ -129,8 +130,9 @@
               </button>
             }
 
-            @for (booking of bookings(); track booking.id) {
+            @for (booking of bookings(); track booking.id; let i = $index) {
               <article
+                [style.animation-delay.ms]="i * 70"
                 class="booking"
                 [class.mine]="isMine(booking)"
                 [class.over]="isOver(booking)"

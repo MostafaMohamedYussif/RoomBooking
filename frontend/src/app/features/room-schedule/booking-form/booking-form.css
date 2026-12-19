@@ -1,7 +1,49 @@
 form {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+/* Confetti pieces fly up and out from the button, then fall and fade. */
+.confetti {
+  position: absolute;
+  left: 50%;
+  bottom: 1.5rem;
+  width: 0;
+  height: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.confetti span {
+  position: absolute;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confetti-burst 1.3s cubic-bezier(0.15, 0.6, 0.35, 1) both;
+}
+
+.confetti span:nth-child(3n) {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+@keyframes confetti-burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(var(--x), var(--y)) rotate(var(--r));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 90px)) rotate(calc(var(--r) * 1.4));
+  }
 }
 
 .times {

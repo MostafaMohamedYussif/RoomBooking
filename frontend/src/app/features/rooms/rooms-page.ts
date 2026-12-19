@@ -8,8 +8,12 @@ import { Booking } from '../../core/models/booking';
 import { Room } from '../../core/models/room';
 import { roomDetails } from '../../core/models/room-details';
 import { RoomService } from '../../core/services/room.service';
+import { CountUp } from '../../shared/count-up.directive';
 import { todayIso } from '../../shared/date-time';
+import { Reveal } from '../../shared/reveal.directive';
 import { barPosition, roomStatus } from '../../shared/room-status';
+
+const HEADLINE_WORDS = ['stand-ups', 'workshops', 'client calls', 'brainstorms', 'all-hands'];
 
 const SIZE_FILTERS = [
   { label: 'Any size', min: 0 },
@@ -20,7 +24,7 @@ const SIZE_FILTERS = [
 
 @Component({
   selector: 'app-rooms-page',
-  imports: [RouterLink],
+  imports: [RouterLink, CountUp, Reveal],
   templateUrl: './rooms-page.html',
   styleUrl: './rooms-page.css',
 })
@@ -64,8 +68,20 @@ export class RoomsPage implements OnInit {
   protected readonly details = roomDetails;
   protected readonly barPosition = barPosition;
 
+  /** The word that rotates in the hero headline ("A room for your workshops"). */
+  private readonly wordIndex = signal(0);
+  protected readonly headlineWord = computed(() => HEADLINE_WORDS[this.wordIndex()]);
+
+  protected readonly steps = [
+    { title: 'Pick a room', text: 'Filter by size or floor and see which rooms are free right now.' },
+    { title: 'Choose a slot', text: 'Click a free gap on the day timeline, or type the times yourself.' },
+    { title: "You're booked", text: 'Your meeting appears on the timeline straight away. Plans changed? Cancel it in one click.' },
+  ];
+
   ngOnInit(): void {
     this.loadRooms();
+    const timer = setInterval(() => this.wordIndex.update((i) => (i + 1) % HEADLINE_WORDS.length), 2600);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
   }
 
   protected loadRooms(): void {

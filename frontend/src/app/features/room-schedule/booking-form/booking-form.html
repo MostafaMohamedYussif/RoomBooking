@@ -93,6 +93,20 @@
     <div class="alert alert-error server-error" role="alert">{{ message }}</div>
   }
 
+  @if (confetti().length) {
+    <div class="confetti" aria-hidden="true">
+      @for (piece of confetti(); track $index) {
+        <span
+          [style.--x.px]="piece.x"
+          [style.--y.px]="piece.y"
+          [style.--r.deg]="piece.rotate"
+          [style.animation-delay.ms]="piece.delay"
+          [style.background]="piece.colour"
+        ></span>
+      }
+    </div>
+  }
+
   <button type="submit" class="btn btn-primary submit" [disabled]="submitting()">
     @if (submitting()) {
       <span class="spinner" aria-hidden="true"></span> Booking…

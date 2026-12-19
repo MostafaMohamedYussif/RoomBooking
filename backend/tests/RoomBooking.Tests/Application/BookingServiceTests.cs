@@ -57,7 +57,7 @@ public class BookingServiceTests
     }
 
     [Fact]
-    public async Task CreateAsync_OverlappingBooking_ThrowsConflictNamingTheClash()
+    public async Task CreateAsync_OverlappingBooking_ThrowsConflictWithTheBusyTime()
     {
         SeedBooking(RoomA, "09:00", "10:00");
 
@@ -65,10 +65,38 @@ public class BookingServiceTests
             () => _service.CreateAsync(Request(RoomA, "09:30", "10:30"), default));
 
         Assert.Equal(
-            "The room is already booked from 09:00 to 10:00 (\"Existing\"). " +
-            "Choose a time that ends by 09:00 or starts at 10:00 or later.",
+            "The room is already booked from 09:00 to 10:00. " +
+            "Check the room's schedule to see the booked and available times, then choose a free slot.",
             ex.Message);
+        Assert.DoesNotContain("Existing", ex.Message); // other people's meeting titles stay private
         Assert.Single(_bookings.Bookings); // nothing was added
+    }
+
+    [Fact]
+    public async Task CreateAsync_Conflict_MergesBackToBackBookingsIntoOneBusyBlock()
+    {
+        SeedBooking(RoomA, "09:00", "10:00");
+        SeedBooking(RoomA, "10:00", "11:00");
+
+        var ex = await Assert.ThrowsAsync<ConflictException>(
+            () => _service.CreateAsync(Request(RoomA, "09:00", "10:00"), default));
+
+        // Not "09:00 to 10:00", which would make 10:00 look free when it isn't.
+        Assert.StartsWith("The room is already booked from 09:00 to 11:00.", ex.Message);
+    }
+
+    [Fact]
+    public async Task CreateAsync_Conflict_ListsEverySeparateBusyBlockTheRequestHits()
+    {
+        SeedBooking(RoomA, "09:00", "10:00");
+        SeedBooking(RoomA, "11:00", "12:00");
+        SeedBooking(RoomA, "15:00", "16:00"); // outside the request: not mentioned
+
+        var ex = await Assert.ThrowsAsync<ConflictException>(
+            () => _service.CreateAsync(Request(RoomA, "09:30", "11:30"), default));
+
+        Assert.StartsWith("The room is already booked from 09:00 to 10:00 and from 11:00 to 12:00.", ex.Message);
+        Assert.DoesNotContain("15:00", ex.Message);
     }
 
     [Fact]

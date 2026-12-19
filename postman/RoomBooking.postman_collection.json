@@ -259,10 +259,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 409', () => pm.response.to.have.status(409));",
-                  "pm.test('Names the clashing booking and suggests free times', () => {",
+                  "pm.test('Shows the whole busy block (back-to-back bookings merged) and points to the schedule', () => {",
                   "    const detail = pm.response.json().detail;",
-                  "    pm.expect(detail).to.include('already booked from 09:00 to 10:00 (\"Sprint planning\")');",
-                  "    pm.expect(detail).to.include('ends by 09:00 or starts at 10:00 or later');",
+                  "    pm.expect(detail).to.include('already booked from 08:00 to 11:00');",
+                  "    pm.expect(detail).to.include(\"Check the room's schedule\");",
+                  "});",
+                  "pm.test('Does not reveal the other meeting title', () => {",
+                  "    pm.expect(pm.response.json().detail).to.not.include('Sprint planning');",
                   "});"
                 ]
               }

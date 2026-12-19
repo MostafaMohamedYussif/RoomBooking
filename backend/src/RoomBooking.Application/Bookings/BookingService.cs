@@ -51,11 +51,8 @@ public sealed class BookingService(
             var sameDayBookings = await bookings.GetForRoomOnDateAsync(
                 roomId, DateOnly.FromDateTime(start), cancellationToken);
 
-            var clash = sameDayBookings.FirstOrDefault(b => b.OverlapsWith(start, end));
-            if (clash is not null)
-                throw new ConflictException(
-                    $"The room is already booked from {clash.StartTime:HH:mm} to {clash.EndTime:HH:mm} (\"{clash.Title}\"). " +
-                    $"Choose a time that ends by {clash.StartTime:HH:mm} or starts at {clash.EndTime:HH:mm} or later.");
+            if (sameDayBookings.Any(b => b.OverlapsWith(start, end)))
+                throw new ConflictException(DescribeConflict(sameDayBookings, start, end));
 
             var cancelToken = CancelToken.Generate();
             var booking = new Booking
@@ -93,6 +90,30 @@ public sealed class BookingService(
 
         bookings.Remove(booking);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Describes when the room is busy around the requested time. Back-to-back bookings are merged
+    /// into one busy block (09:00-10:00 + 10:00-11:00 = 09:00-11:00), so the message never presents
+    /// a taken time as free. Meeting titles are left out: other people's meetings stay private.
+    /// </summary>
+    private static string DescribeConflict(IReadOnlyList<Booking> dayBookings, DateTime start, DateTime end)
+    {
+        var blocks = new List<(DateTime Start, DateTime End)>();
+        foreach (var booking in dayBookings.OrderBy(b => b.StartTime))
+        {
+            if (blocks.Count > 0 && booking.StartTime <= blocks[^1].End)
+                blocks[^1] = (blocks[^1].Start, booking.EndTime > blocks[^1].End ? booking.EndTime : blocks[^1].End);
+            else
+                blocks.Add((booking.StartTime, booking.EndTime));
+        }
+
+        var busy = blocks
+            .Where(block => start < block.End && end > block.Start)
+            .Select(block => $"from {block.Start:HH:mm} to {block.End:HH:mm}");
+
+        return $"The room is already booked {string.Join(" and ", busy)}. " +
+               "Check the room's schedule to see the booked and available times, then choose a free slot.";
     }
 
     private async Task EnsureRoomExistsAsync(int roomId, CancellationToken cancellationToken)

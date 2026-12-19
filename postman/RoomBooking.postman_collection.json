@@ -255,8 +255,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 409', () => pm.response.to.have.status(409));",
-                  "pm.test('Names the clashing booking', () => {",
-                  "    pm.expect(pm.response.json().detail).to.eql('The room is already booked from 09:00 to 10:00 (\"Sprint planning\").');",
+                  "pm.test('Names the clashing booking and suggests free times', () => {",
+                  "    const detail = pm.response.json().detail;",
+                  "    pm.expect(detail).to.include('already booked from 09:00 to 10:00 (\"Sprint planning\")');",
+                  "    pm.expect(detail).to.include('ends by 09:00 or starts at 10:00 or later');",
                   "});"
                 ]
               }
@@ -360,7 +362,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql('End time must be after start time.'));"
+                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.include('must be after the start time'));"
                 ]
               }
             }
@@ -385,7 +387,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql('End time must be after start time.'));"
+                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.include('must be after the start time'));"
                 ]
               }
             }
@@ -410,7 +412,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql(\"A booking can't be made in the past.\"));"
+                  "pm.test('Says it is in the past and what to do', () => {",
+                  "    const detail = pm.response.json().detail;",
+                  "    pm.expect(detail).to.include('is in the past (it is now');",
+                  "    pm.expect(detail).to.include('Choose a start time in the future');",
+                  "});"
                 ]
               }
             }
@@ -435,7 +441,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql('A booking must start and end on the same day.'));"
+                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.include('must start and end on the same day'));"
                 ]
               }
             }
@@ -460,7 +466,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql('Bookings must be within working hours (08:00 to 20:00).'));"
+                  "pm.test('Says when it starts and the earliest allowed start', () => {",
+                  "    const detail = pm.response.json().detail;",
+                  "    pm.expect(detail).to.include('starts at 07:59, before working hours');",
+                  "    pm.expect(detail).to.include('choose a start time of 08:00 or later');",
+                  "});"
                 ]
               }
             }
@@ -485,7 +495,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql('Bookings must be within working hours (08:00 to 20:00).'));"
+                  "pm.test('Says when it ends and the latest allowed end', () => {",
+                  "    const detail = pm.response.json().detail;",
+                  "    pm.expect(detail).to.include('ends at 20:01, after working hours');",
+                  "    pm.expect(detail).to.include('choose an end time of 20:00 or earlier');",
+                  "});"
                 ]
               }
             }
@@ -510,7 +524,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Explains the rule', () => pm.expect(pm.response.json().detail).to.eql(\"A booking can't be longer than 4 hours.\"));"
+                  "pm.test('Says how long it is and the latest valid end time', () => {",
+                  "    const detail = pm.response.json().detail;",
+                  "    pm.expect(detail).to.include('4 hours 1 minute long, but the maximum is 4 hours');",
+                  "    pm.expect(detail).to.include('no later than 13:00');",
+                  "});"
                 ]
               }
             }
@@ -541,8 +559,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Lists every required field', () => {",
-                  "    pm.expect(pm.response.json().errors).to.have.all.keys('RoomId', 'Title', 'BookedBy', 'StartTime', 'EndTime');",
+                  "pm.test('Lists every required field under its JSON name', () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.all.keys('roomId', 'title', 'bookedBy', 'startTime', 'endTime');",
+                  "});",
+                  "pm.test('Each message says how to fill the field', () => {",
+                  "    pm.expect(pm.response.json().errors.startTime[0]).to.include('e.g. 2026-12-21T09:00:00');",
                   "});"
                 ]
               }
@@ -564,7 +585,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Reports the Title field', () => pm.expect(pm.response.json().errors).to.have.property('Title'));"
+                  "pm.test('Reports the title field', () => pm.expect(pm.response.json().errors).to.have.property('title'));"
                 ]
               }
             }
@@ -589,7 +610,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Reports the Title field', () => pm.expect(pm.response.json().errors).to.have.property('Title'));"
+                  "pm.test('Reports the title field', () => pm.expect(pm.response.json().errors).to.have.property('title'));"
                 ]
               }
             }
@@ -623,7 +644,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Reports the Title field', () => pm.expect(pm.response.json().errors).to.have.property('Title'));"
+                  "pm.test('Reports the title field', () => pm.expect(pm.response.json().errors).to.have.property('title'));"
                 ]
               }
             }
@@ -648,7 +669,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Reports both time fields', () => pm.expect(pm.response.json().errors).to.have.all.keys('StartTime', 'EndTime'));"
+                  "pm.test('Reports both time fields', () => pm.expect(pm.response.json().errors).to.have.all.keys('startTime', 'endTime'));"
                 ]
               }
             }
@@ -673,9 +694,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Points at the bad field without leaking internals', () => {",
+                  "pm.test('Names the field and shows the expected format', () => {",
                   "    const errors = pm.response.json().errors;",
-                  "    pm.expect(errors).to.have.property('$.startTime');",
+                  "    pm.expect(errors.startTime[0]).to.eql('startTime is not in a valid format. Use the format yyyy-MM-ddTHH:mm:ss, e.g. 2026-12-21T09:00:00.');",
                   "    pm.expect(JSON.stringify(errors)).to.not.include('System.');",
                   "});"
                 ]
@@ -702,7 +723,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Reports the RoomId field', () => pm.expect(pm.response.json().errors.RoomId[0]).to.eql('RoomId must be a positive number.'));"
+                  "pm.test('Reports the roomId field', () => pm.expect(pm.response.json().errors.roomId[0]).to.include('roomId must be a positive number'));"
                 ]
               }
             }
@@ -713,6 +734,60 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"roomId\": 0,\n  \"title\": \"Bad room\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:00:00\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Room id is text instead of a number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Names the field and shows the expected format', () => {",
+                  "    pm.expect(pm.response.json().errors.roomId[0]).to.eql('roomId is not in a valid format. Use the id of an existing room, e.g. 1.');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": \"abc\",\n  \"title\": \"Bad room\",\n  \"bookedBy\": \"mostafa@example.com\",\n  \"startTime\": \"{{testDate}}T09:00:00\",\n  \"endTime\": \"{{testDate}}T10:00:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/bookings"
+          }
+        },
+        {
+          "name": "Body is not valid JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explains the body is broken, not a single field', () => {",
+                  "    pm.expect(pm.response.json().errors.body[0]).to.include('not valid JSON');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": 1,\n  \"title\": ",
               "options": { "raw": { "language": "json" } }
             },
             "url": "{{baseUrl}}/api/bookings"
@@ -732,7 +807,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 404', () => pm.response.to.have.status(404));",
-                  "pm.test('Explains what is missing', () => pm.expect(pm.response.json().detail).to.eql('Room 999 was not found.'));"
+                  "pm.test('Explains what is missing and where to look', () => {",
+                  "    const detail = pm.response.json().detail;",
+                  "    pm.expect(detail).to.include('Room 999 was not found');",
+                  "    pm.expect(detail).to.include('GET /api/rooms');",
+                  "});"
                 ]
               }
             }
@@ -838,7 +917,7 @@
           "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/rooms/1/bookings" }
         },
         {
-          "name": "Invalid date",
+          "name": "Invalid date (19-12-2026)",
           "event": [
             {
               "listen": "test",
@@ -846,12 +925,14 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Reports the date parameter', () => pm.expect(pm.response.json().errors).to.have.property('date'));"
+                  "pm.test('Repeats the value and shows the expected format', () => {",
+                  "    pm.expect(pm.response.json().errors.date[0]).to.eql(\"'19-12-2026' is not a valid date. Use the format yyyy-MM-dd, e.g. 2026-12-21.\");",
+                  "});"
                 ]
               }
             }
           ],
-          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/rooms/1/bookings?date=not-a-date" }
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/rooms/1/bookings?date=19-12-2026" }
         }
       ]
     },

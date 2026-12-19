@@ -64,7 +64,10 @@ public class BookingServiceTests
         var ex = await Assert.ThrowsAsync<ConflictException>(
             () => _service.CreateAsync(Request(RoomA, "09:30", "10:30"), default));
 
-        Assert.Equal("The room is already booked from 09:00 to 10:00 (\"Existing\").", ex.Message);
+        Assert.Equal(
+            "The room is already booked from 09:00 to 10:00 (\"Existing\"). " +
+            "Choose a time that ends by 09:00 or starts at 10:00 or later.",
+            ex.Message);
         Assert.Single(_bookings.Bookings); // nothing was added
     }
 
@@ -102,7 +105,7 @@ public class BookingServiceTests
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(
             () => _service.CreateAsync(Request(RoomA, "09:00", "14:00"), default));
 
-        Assert.Equal("A booking can't be longer than 4 hours.", ex.Message);
+        Assert.Contains("the maximum is 4 hours", ex.Message);
         Assert.Empty(_bookings.Bookings);
         Assert.Equal(0, _unitOfWork.SaveCount);
     }
@@ -127,7 +130,7 @@ public class BookingServiceTests
         _clock.Advance(TimeSpan.FromMinutes(1)); // now 09:01 -> slot is in the past
 
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => _service.CreateAsync(request, default));
-        Assert.Equal("A booking can't be made in the past.", ex.Message);
+        Assert.Contains("is in the past", ex.Message);
     }
 
     [Fact]

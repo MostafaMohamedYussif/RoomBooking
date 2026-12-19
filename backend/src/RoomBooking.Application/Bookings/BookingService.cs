@@ -54,7 +54,8 @@ public sealed class BookingService(
             var clash = sameDayBookings.FirstOrDefault(b => b.OverlapsWith(start, end));
             if (clash is not null)
                 throw new ConflictException(
-                    $"The room is already booked from {clash.StartTime:HH:mm} to {clash.EndTime:HH:mm} (\"{clash.Title}\").");
+                    $"The room is already booked from {clash.StartTime:HH:mm} to {clash.EndTime:HH:mm} (\"{clash.Title}\"). " +
+                    $"Choose a time that ends by {clash.StartTime:HH:mm} or starts at {clash.EndTime:HH:mm} or later.");
 
             var booking = new Booking
             {
@@ -76,7 +77,8 @@ public sealed class BookingService(
     public async Task CancelAsync(int bookingId, CancellationToken cancellationToken)
     {
         var booking = await bookings.GetByIdAsync(bookingId, cancellationToken)
-            ?? throw new NotFoundException($"Booking {bookingId} was not found.");
+            ?? throw new NotFoundException(
+                $"Booking {bookingId} was not found. It may already have been cancelled; refresh the schedule.");
 
         bookings.Remove(booking);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -85,7 +87,8 @@ public sealed class BookingService(
     private async Task EnsureRoomExistsAsync(int roomId, CancellationToken cancellationToken)
     {
         if (!await rooms.ExistsAsync(roomId, cancellationToken))
-            throw new NotFoundException($"Room {roomId} was not found.");
+            throw new NotFoundException(
+                $"Room {roomId} was not found. Use GET /api/rooms to see the available rooms.");
     }
 
     /// <summary>

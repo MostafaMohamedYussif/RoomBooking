@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.OpenApi.Models;
 using RoomBooking.Api.ErrorHandling;
 using RoomBooking.Application;
@@ -19,11 +20,24 @@ builder.Services
 
 builder.Services
     .AddControllers(options =>
+    {
         // Without this, a body that fails to parse also reports "The request field is required."
-        options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true)
+        options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+
+        // Report errors under the JSON names the client sent ("startTime"), not the C# names ("StartTime").
+        options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
+
+        // Unparseable query/route values (e.g. ?date=abc) are completed with the field's format in ValidationProblemResponse.
+        options.ModelBindingMessageProvider.SetAttemptedValueIsInvalidAccessor((value, _) =>
+            $"'{value}' {ValidationProblemResponse.UnreadableValueSuffix}");
+        options.ModelBindingMessageProvider.SetNonPropertyAttemptedValueIsInvalidAccessor(value =>
+            $"'{value}' {ValidationProblemResponse.UnreadableValueSuffix}");
+    })
     .AddJsonOptions(options =>
         // Don't leak .NET type names and byte positions in "invalid JSON" errors.
-        options.AllowInputFormatterExceptionMessages = false);
+        options.AllowInputFormatterExceptionMessages = false)
+    .ConfigureApiBehaviorOptions(options =>
+        options.InvalidModelStateResponseFactory = ValidationProblemResponse.Create);
 builder.Services.AddProblemDetails(options =>
     // Every error carries the same traceId as the request logs, like the built-in validation errors do.
     options.CustomizeProblemDetails = context =>

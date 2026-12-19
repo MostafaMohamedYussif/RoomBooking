@@ -1,0 +1,72 @@
+<a routerLink="/rooms" class="back-link">← All rooms</a>
+
+@if (roomLoading()) {
+  <p class="muted" role="status">Loading room…</p>
+} @else if (roomNotFound()) {
+  <div class="alert alert-error" role="alert">
+    Room {{ id() }} doesn't exist. <a routerLink="/rooms">Choose a room from the list.</a>
+  </div>
+} @else if (roomError(); as message) {
+  <div class="alert alert-error" role="alert">
+    {{ message }}
+    <button type="button" class="secondary" (click)="loadRoom()">Try again</button>
+  </div>
+} @else if (room(); as room) {
+  <header class="room-header">
+    <h1>{{ room.name }}</h1>
+    <p class="muted">Floor {{ room.floor }} · Up to {{ room.capacity }} people</p>
+  </header>
+
+  <section class="card schedule">
+    <div class="schedule-header">
+      <h2>Schedule</h2>
+      <div class="date-picker">
+        <label for="schedule-date">Date</label>
+        <input
+          id="schedule-date"
+          type="date"
+          [value]="date()"
+          (change)="onDateChange($any($event.target).value)"
+        />
+      </div>
+    </div>
+
+    @if (notice(); as message) {
+      <div class="alert alert-success" role="status">{{ message }}</div>
+    }
+    @if (cancelError(); as message) {
+      <div class="alert alert-error" role="alert">{{ message }}</div>
+    }
+
+    @if (bookingsLoading()) {
+      <p class="muted" role="status">Loading bookings…</p>
+    } @else if (bookingsError(); as message) {
+      <div class="alert alert-error" role="alert">
+        {{ message }}
+        <button type="button" class="secondary" (click)="loadBookings()">Try again</button>
+      </div>
+    } @else if (bookings().length === 0) {
+      <p class="muted">No bookings on this day. The room is free from 08:00 to 20:00.</p>
+    } @else {
+      <ul class="booking-list">
+        @for (booking of bookings(); track booking.id) {
+          <li class="booking">
+            <span class="booking-time">{{ timeOf(booking.startTime) }} – {{ timeOf(booking.endTime) }}</span>
+            <span class="booking-details">
+              <strong>{{ booking.title }}</strong>
+              <span class="muted">Booked by {{ booking.bookedBy }}</span>
+            </span>
+            <button
+              type="button"
+              class="danger"
+              [disabled]="cancellingId() === booking.id"
+              (click)="cancel(booking)"
+            >
+              {{ cancellingId() === booking.id ? 'Cancelling…' : 'Cancel' }}
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}

@@ -1,0 +1,36 @@
+<h1>Meeting rooms</h1>
+<p class="muted">Choose a room to see its schedule and book it.</p>
+
+@if (loading()) {
+  <p class="muted" role="status">Loading rooms…</p>
+} @else if (error(); as message) {
+  <div class="alert alert-error" role="alert">
+    {{ message }}
+    <button type="button" class="secondary" (click)="loadRooms()">Try again</button>
+  </div>
+} @else if (rooms().length === 0) {
+  <p class="muted">There are no rooms yet.</p>
+} @else {
+  <table class="card rooms-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Capacity</th>
+        <th>Floor</th>
+        <th><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (room of rooms(); track room.id) {
+        <tr>
+          <td class="room-name">{{ room.name }}</td>
+          <td>{{ room.capacity }} people</td>
+          <td>Floor {{ room.floor }}</td>
+          <td class="actions">
+            <a class="button" [routerLink]="['/rooms', room.id]">View schedule</a>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

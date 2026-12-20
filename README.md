@@ -193,17 +193,4 @@ frontend/src/app/
 - **Room photos, taglines and amenities** are frontend-only presentation. The API's room has just the fields the task needs (id, name, capacity, floor).
 - **`GET /api/bookings/{id}`** was added so the 201 response has a real `Location`.
 
-## With more time
 
-- **Real users.** Sign-in (e.g. Entra ID / OIDC) instead of cancel tokens, so people can cancel from any device and see "my bookings".
-- **Integration tests.** `WebApplicationFactory` tests over HTTP, including two parallel bookings for the same slot to prove one gets 409.
-- **A server database.** SQL Server or PostgreSQL with a database-level no-overlap guard.
-- **Edit a booking** (change its time) instead of cancel and rebook.
-- **Recurring bookings** and a week view.
-- **Frontend tests** for the form validators and services.
-- **CI.** GitHub Actions to build, run tests and the Postman collection (with Newman), and build the Docker images on every push.
-- **Rate limiting** on `POST /api/bookings`.
-
-## Credits
-
-Room and hero photos from [Unsplash](https://unsplash.com), used under the Unsplash License.
